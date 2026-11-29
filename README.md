@@ -26,8 +26,8 @@ irm https://cart231-ffly-b.github.io/cc-win-symptoms/doctor.ps1 | iex
 ## 確かめる
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1            # 全部（claude を3回呼ぶ、約1分半）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1 -SkipClaude -SkipSlow
+powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1             # claude を呼ぶ検査も全部走らせる（使用量を使う）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1 -SkipClaude  # claude を呼ぶ検査を全部飛ばす
 ```
 
 - `check_links.py`: ページ数（37）、相対リンク切れ、title と description、ハングルの混入
@@ -49,7 +49,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1 -SkipClaude -Ski
 
 ## 公開（本人）
 
-1行で済む（2026-10-23）: `powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/<you>/cc-win-symptoms/publish.ps1`
+リポジトリのルートで実行: `powershell -NoProfile -ExecutionPolicy Bypass -File .\publish.ps1`
    - 公開リポジトリを作る → **main だけ** push（backup ブランチは本名入りなので出さない）→ Pages を main の `/docs` で有効にする
    - 先に止まる条件: gh 未ログイン・main 以外にいる・未コミットの変更・main に noreply 以外の作者メール
    - `-DryRun` を付けると何もせず確認だけ（作者の PC で通ることを確認済み）

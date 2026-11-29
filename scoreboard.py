@@ -1,5 +1,6 @@
 """Render the doctor results at CCDOCTOR_JSON into docs/scoreboard/."""
 
+import argparse
 from datetime import UTC, datetime
 from html import escape
 import json
@@ -8,7 +9,7 @@ from pathlib import Path
 import platform
 import subprocess
 
-from build import DOCS, head
+from build import BASE, DOCS, book_link, head
 from traps import TRAPS
 
 
@@ -17,6 +18,8 @@ PAGES = {"en": "index.html", "ja": "ja.html"}
 TEXT = {
     "en": {
         "title": "Weekly Windows survival scoreboard",
+        "description": "GitHub Actions uses English Windows (code page 437), so Japanese-locale issues may not reproduce. "
+                       "Each check page has the author's results from a Japanese PC.",
         "note": "The GitHub Actions runner uses English-locale Windows (code page 437). "
                 "Checks specific to a Japanese locale may show NOT REPRODUCED there. "
                 "Each check’s page shows the author’s results on a Japanese PC.",
@@ -91,6 +94,17 @@ def render_html(lang, latest):
     t = TEXT[lang]
     other = "ja" if lang == "en" else "en"
     other_label = "日本語" if other == "ja" else "English"
+    path = f"scoreboard/{PAGES[lang]}"
+    description = t.get("description", t["note"])
+    alternates = {locale: f"scoreboard/{filename}" for locale, filename in PAGES.items()}
+    data = [{
+        "@type": "WebPage",
+        "name": t["title"],
+        "description": description,
+        "url": BASE + path,
+        "inLanguage": lang,
+        "dateModified": latest["date"],
+    }]
     env = latest["environment"]
     metadata = [
         (t["date"], latest["date"]),
@@ -101,7 +115,7 @@ def render_html(lang, latest):
         (t["locale"], f'{env["locale"]} ({env["oem_code_page"]})'),
     ]
     lines = [
-        head(lang, t["title"], t["note"], f"scoreboard/{PAGES[lang]}", f"scoreboard/{PAGES[other]}"),
+        head(lang, t["title"], description, path, data, alternates=alternates),
         f'<header><a href="../{lang}/index.html">{t["index"]}</a>'
         f'<a href="{PAGES[other]}" hreflang="{other}">{other_label}</a></header>\n',
         f'<main>\n<h1>{t["title"]}</h1>\n',
@@ -120,8 +134,14 @@ def render_html(lang, latest):
             f'<li><span class="id">{trap_id.upper()}</span> <strong>{escape(status)}</strong>{detail}<br>\n'
             f'<a href="../{lang}/{trap_id}.html">{escape(title)}</a></li>\n'
         )
-    lines.append('</ol>\n</main>\n</body>\n</html>\n')
+    lines.append(f'</ol>\n</main>\n<footer><p>{book_link(lang)}</p></footer>\n</body>\n</html>\n')
     return "".join(lines)
+
+
+def write_pages(latest, output_dir):
+    pages = {filename: render_html(lang, latest) for lang, filename in PAGES.items()}
+    for filename, page in pages.items():
+        (output_dir / filename).write_text(page, encoding="utf-8")
 
 
 def write_json(path, data):
@@ -136,24 +156,31 @@ def render_scoreboard(results_path, output_dir, environment, date):
         "total": len(results),
     }
     latest = {**summary, "environment": environment, "results": results}
-    pages = {filename: render_html(lang, latest) for lang, filename in PAGES.items()}
     history_path = output_dir / "history.json"
     history = json.loads(history_path.read_text(encoding="utf-8")) if history_path.exists() else []
     history.append(summary)
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    write_pages(latest, output_dir)
     write_json(output_dir / "latest.json", latest)
     (output_dir / "badge.svg").write_text(render_badge(summary["reproduced"], summary["total"]), encoding="utf-8")
-    for filename, page in pages.items():
-        (output_dir / filename).write_text(page, encoding="utf-8")
     write_json(history_path, history[-104:])
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--render-existing", action="store_true", help="Rebuild HTML from the saved latest results.")
+    args = parser.parse_args()
+    output_dir = DOCS / "scoreboard"
+    if args.render_existing:
+        latest = json.loads((output_dir / "latest.json").read_text(encoding="utf-8"))
+        write_pages(latest, output_dir)
+        return
+
     results = os.environ.get("CCDOCTOR_JSON")
     if not results:
         raise SystemExit("Set CCDOCTOR_JSON to the doctor results file.")
-    render_scoreboard(Path(results), DOCS / "scoreboard", windows_environment(), datetime.now(UTC).date().isoformat())
+    render_scoreboard(Path(results), output_dir, windows_environment(), datetime.now(UTC).date().isoformat())
 
 
 if __name__ == "__main__":

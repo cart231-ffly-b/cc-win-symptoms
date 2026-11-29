@@ -1,10 +1,10 @@
 # Publish this site to GitHub Pages in one go (run by the owner, not by Claude).
 # Creates the public repo, pushes ONLY main (never backup/*), and turns on Pages from main:/docs.
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File C:/Users/<you>/cc-win-symptoms/publish.ps1 [-DryRun]
+# From the repository root: powershell -NoProfile -ExecutionPolicy Bypass -File .\publish.ps1 [-DryRun]
 param([switch]$DryRun)
 $ErrorActionPreference = "Continue"  # native stderr + Stop throws in PS 5.1; we check $LASTEXITCODE instead
 $repo = "cart231-ffly-b/cc-win-symptoms"
-$dir = "C:/Users/<you>/cc-win-symptoms"
+$dir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $gh = "C:/Program Files/GitHub CLI/gh.exe"
 if (-not (Test-Path $gh)) { $gh = "gh.exe" }
 

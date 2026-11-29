@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import subprocess
 
 from traps import AUTHOR_ENV, TRAPS
 
@@ -71,6 +72,7 @@ JA_REPO = ("PowerShell・Python・cmd の再現スクリプト cc-win-traps（�
 # link, so the page points to something that already exists. Rebuild after each date.
 PRIVACY = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="How kaboomie-stats uses YouTube data and permissions for the operator's channel, and how the operator can revoke access.">
 <meta name="robots" content="noindex"><title>Privacy policy for kaboomie-stats</title><link rel="stylesheet" href="style.css"></head><body>
 <h1>Privacy policy for kaboomie-stats</h1>
 <p>kaboomie-stats is a private tool used only by its operator. It reads statistics of the operator's own YouTube channel through the YouTube Data API and the YouTube Analytics API, and uploads the operator's own videos to that channel. It is not offered to anyone else.</p>
@@ -115,6 +117,8 @@ T = {
     "ja": {
         "site": "Windows で Claude Code が黙って壊れるとき",
         "index_title": "Windows で Claude Code が黙って壊れるとき — フック・PowerShell・Codex CLI の40症状と直し方",
+        "index_description": f"Windows で起きる Claude Code、PowerShell、Codex CLI の{len(TRAPS)}件の症状を掲載。"
+                             "症状ごとに30秒で確かめるコードと直し方を紹介します。",
         "lead": "エラーは出ないのに、結果だけが違う。Windows で起きる Claude Code のフックの素通りや、PowerShell・Codex CLI の文字化けなどの症状に、確かめ方・原因・直し方を添えました。どれも作者の PC で実際に起きたものです。",
         "symptom": "症状",
         "check": "30秒で確かめる",
@@ -146,6 +150,8 @@ T = {
     "en": {
         "site": "When Claude Code breaks silently on Windows",
         "index_title": "When Claude Code breaks silently on Windows — 40 hook, PowerShell and Codex CLI symptoms and fixes",
+        "index_description": f"Explore {len(TRAPS)} Windows symptoms across Claude Code, PowerShell and Codex CLI. "
+                             "Find 30-second check scripts and fixes organized by symptom.",
         "lead": "No error, just a wrong result. Each page takes one symptom you meet when running Claude Code or scripts unattended on Windows: a 30-second check, the cause and the fix. Every one happened on the author's machine.",
         "symptom": "Symptom",
         "check": "Check it in 30 seconds",
@@ -249,8 +255,15 @@ def symptom_description(tr, lang):
         symptom = d["title"]
         if len(symptom + tail) >= limit and symptom.endswith(")"):
             symptom = symptom.rsplit(" (", 1)[0]
+        if len(symptom + tail) > limit:
+            symptom = short_description(symptom, limit - len(tail) - 1)
         if not symptom.endswith(("。", ".", "!", "?")):
             symptom += "。" if lang == "ja" else "."
+    if len(symptom + tail) < 50:
+        if lang == "ja":
+            tail += "Windows PowerShell にコードを貼り付けて実行すると、同じ症状が自分の PC で起きるか確認できます。"
+        else:
+            tail = tail.rstrip(".") + " you can try on Windows using PowerShell."
     return symptom + tail
 
 
@@ -258,8 +271,8 @@ def anchor(label, url):
     return f'<a href="{e(url)}">{e(label)}</a>'
 
 
-def book_link():
-    return anchor(BOOK["label"], BOOK["url"])
+def book_link(lang="ja"):
+    return anchor(BOOK["label_en" if lang == "en" else "label"], BOOK["url"])
 
 
 def linkify(text):
@@ -435,7 +448,7 @@ def index(lang):
     scoreboard_page = "ja.html" if lang == "ja" else "index.html"
     path = f"{lang}/index.html"
     title = t["index_title"]
-    out = [head(lang, title, short_description(t["lead"], 150), path, collection_data(lang, title, path),
+    out = [head(lang, title, t["index_description"], path, collection_data(lang, title, path),
                 alternates=INDEX_ALTERNATES)]
     out.append(f'<header><span></span><a href="../{other}/index.html" hreflang="{other}">{e(t["other"])}</a></header>\n<main>\n')
     out.append(f'<h1>{e(t["site"])}</h1>\n<p class="lead">{e(t["lead"])}</p>\n')
@@ -462,7 +475,7 @@ def root_index():
     # language choice; English first for search, Japanese for the author's readers
     t = T["en"]
     title = t["site"]
-    return (head("en", title, short_description(t["lead"], 150), "", collection_data("en", title, ""),
+    return (head("en", title, t["index_description"], "", collection_data("en", title, ""),
                  alternates=INDEX_ALTERNATES) + f"""<main>
 <h1>{e(title)}</h1>
 <p class="lead">{e(t['lead'])}</p>
@@ -629,6 +642,17 @@ def write_llms():
     (DOCS / "llms-full.txt").write_text("\n\n".join(entries) + "\n", encoding="utf-8")
 
 
+def source_last_modified(*paths):
+    try:
+        result = subprocess.check_output(
+            ["git", "log", "-1", "--format=%cs", "--", *paths],
+            cwd=ROOT, stderr=subprocess.DEVNULL, encoding="ascii",
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        result = ""
+    return result or datetime.date.today().isoformat()
+
+
 def main():
     if DOCS.exists():
         for child in DOCS.iterdir():
@@ -654,19 +678,21 @@ def main():
     (DOCS / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY, encoding="utf-8", newline="")
     shutil.copyfile(ROOT / "assets" / "og.png", DOCS / "og.png")
     (DOCS / "index.html").write_text(root_index(), encoding="utf-8")
-    urls = [BASE]
+    site_lastmod = source_last_modified("traps.py", "build.py")
+    urls = [(BASE, site_lastmod)]
     for lang in ("ja", "en"):
         (DOCS / lang / "index.html").write_text(index(lang), encoding="utf-8")
-        urls.append(f"{BASE}{lang}/index.html")
+        urls.append((f"{BASE}{lang}/index.html", site_lastmod))
         for tr in TRAPS:
             (DOCS / lang / f"{tr['id']}.html").write_text(page(tr, lang), encoding="utf-8")
-            urls.append(f"{BASE}{lang}/{tr['id']}.html")
+            urls.append((f"{BASE}{lang}/{tr['id']}.html", site_lastmod))
     for filename, content in (("hooks-guide.html", hooks_guide()), ("encoding-guide.html", encoding_guide())):
         (DOCS / "ja" / filename).write_text(guide(filename, content), encoding="utf-8")
-        urls.append(f"{BASE}ja/{filename}")
-    for path in ("scoreboard/index.html", "scoreboard/ja.html"):
-        if (DOCS / path).is_file():
-            urls.append(BASE + path)
+        urls.append((f"{BASE}ja/{filename}", site_lastmod))
+    scoreboard_paths = [path for path in ("scoreboard/index.html", "scoreboard/ja.html") if (DOCS / path).is_file()]
+    if scoreboard_paths:
+        scoreboard_lastmod = source_last_modified("docs/scoreboard/latest.json")
+        urls.extend((BASE + path, scoreboard_lastmod) for path in scoreboard_paths)
     for tr in TRAPS:
         src = tr["check"]
         bad = [c for c in src if ord(c) > 127]
@@ -678,7 +704,8 @@ def main():
     write_llms()
     (DOCS / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        + "".join(f"<url><loc>{u}</loc></url>\n" for u in urls) + "</urlset>\n", encoding="utf-8")
+        + "".join(f"<url><loc>{url}</loc><lastmod>{lastmod}</lastmod></url>\n" for url, lastmod in urls)
+        + "</urlset>\n", encoding="utf-8")
     (DOCS / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {BASE}sitemap.xml\n", encoding="utf-8")
     print(f"pages: {len(urls)}  checks: {len(TRAPS)}  links as of: {TODAY}")
 

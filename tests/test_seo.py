@@ -1,7 +1,10 @@
+from datetime import date
 from html import unescape
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 from xml.etree import ElementTree
 
@@ -102,7 +105,51 @@ def test_sitemap_includes_guides_and_existing_scoreboard(tmp_path, monkeypatch, 
 
     build.main()
     sitemap = ElementTree.parse(docs / "sitemap.xml")
-    paths = {node.text.removeprefix(build.BASE) for node in sitemap.findall(".//{*}loc")}
+    dates = {
+        url.findtext("{*}loc").removeprefix(build.BASE): url.findtext("{*}lastmod")
+        for url in sitemap.findall(".//{*}url")
+    }
+    paths = dates.keys()
     assert {"ja/hooks-guide.html", "ja/encoding-guide.html"} <= paths
     for path in scoreboard_paths:
         assert (path in paths) == scoreboard_exists
+    site_date = build.source_last_modified("traps.py", "build.py")
+    scoreboard_date = build.source_last_modified("docs/scoreboard/latest.json")
+    for path, lastmod in dates.items():
+        assert lastmod and date.fromisoformat(lastmod).isoformat() == lastmod, path
+        assert lastmod == (scoreboard_date if path in scoreboard_paths else site_date), path
+
+
+def test_generated_html_description_lengths():
+    docs = ROOT / "docs"
+    description = re.compile(r'<meta name="description" content="([^"]+)">')
+    descriptions = {}
+    for path in docs.rglob("*.html"):
+        page = path.read_text(encoding="utf-8")
+        if page == f"google-site-verification: {path.name}":
+            continue
+        match = description.search(page)
+        assert match, path
+        desc = unescape(match[1])
+        assert 50 <= len(desc) <= 160, (path, desc)
+        descriptions[path.relative_to(docs).as_posix()] = desc
+
+    for filename, minimum, maximum in (
+        ("index.html", 110, 155), ("en/index.html", 110, 155), ("ja/index.html", 60, 110)
+    ):
+        desc = descriptions[filename]
+        assert minimum <= len(desc) <= maximum, (filename, desc)
+        assert all(term in desc for term in ("Windows", "Claude Code", str(len(build.TRAPS)))), (filename, desc)
+
+
+def test_tracked_files_use_example_windows_usernames():
+    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).split(b"\0")
+    user_path = re.compile(rb"""C:[/\\]Users[/\\]([^/\\<>"'\x60\r\n]+)""", re.IGNORECASE)
+    violations = []
+    for name in filter(None, tracked):
+        path = ROOT / os.fsdecode(name)
+        if path.is_file() and any(
+            match.lower() not in (b"me", b"you") for match in user_path.findall(path.read_bytes())
+        ):
+            violations.append(path.relative_to(ROOT))
+    assert not violations

@@ -2,6 +2,7 @@ from datetime import date, timedelta
 from html import escape
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 from xml.etree import ElementTree
@@ -11,7 +12,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scoreboard import render_scoreboard
+from build import BASE, BOOK
+from scoreboard import TEXT, render_scoreboard
 from traps import TRAPS
 
 
@@ -70,5 +72,19 @@ def test_scoreboard_renders_results_and_caps_history(scoreboard_temp):
         assert f'<a href="../{lang}/t01.html">{escape(t01[lang]["title"])}</a>' in page
         assert f"<strong>{status}</strong>" in page
         assert "Missing &lt;tool&gt; &amp; dependency" in page
+        assert f'href="{escape(BOOK["url"])}"' in page
+        script = re.search(r'<script type="application/ld\+json">(.+?)</script>', page)
+        assert script
+        structured = json.loads(script[1])
+        description = TEXT[lang].get("description", TEXT[lang]["note"])
+        assert structured["@context"] == "https://schema.org"
+        assert structured["@graph"] == [{
+            "@type": "WebPage",
+            "name": TEXT[lang]["title"],
+            "description": description,
+            "url": f"{BASE}scoreboard/{filename}",
+            "inLanguage": lang,
+            "dateModified": run_date,
+        }]
         for value in (run_date, *environment.values()):
             assert str(value) in page
