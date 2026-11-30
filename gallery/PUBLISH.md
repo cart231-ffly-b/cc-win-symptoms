@@ -1,12 +1,14 @@
 # PowerShell Gallery への公開
 
-リポジトリのルートで `python build.py` を実行します。公開前に、`CCDoctor.ps1` の `.LICENSEURI` が指す GitHub 上の `LICENSE` を整えてください。現在のリポジトリには `LICENSE` がありません。
-
-本人が `<キー>` を自身の PowerShell Gallery の API キーに置き換えて実行します。
+1. リポジトリのルートで `python build.py` を実行します（`gallery/CCDoctor.ps1` が作り直されます）。
+2. <https://www.powershellgallery.com/account/apikeys> で API キーを作ります。Scopes は「Push new packages and package versions」、Glob Pattern は `CCDoctor` にします。
+3. 次を実行し、聞かれたら API キーを貼ります。キーは画面に表示されず、保存もされません。
 
 ```powershell
-Publish-Script -Path gallery/CCDoctor.ps1 -NuGetApiKey <キー>
+powershell -NoProfile -ExecutionPolicy Bypass -File gallery/publish-gallery.ps1
 ```
+
+Windows PowerShell 5.1 に付いている PowerShellGet 1.0.0.1 では、初回に NuGet を入れるかを聞かれます。Y で進めます。
 
 ## 公開後のインストールと実行
 
