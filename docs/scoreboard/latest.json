@@ -1,6 +1,6 @@
 {
-  "date": "2026-11-27",
-  "reproduced": 12,
+  "date": "2026-11-30",
+  "reproduced": 13,
   "total": 14,
   "environment": {
     "runner_image": "win25-vs2026 20261123.321.1",
@@ -28,7 +28,7 @@
     },
     {
       "id": "t04",
-      "status": "NOT REPRODUCED",
+      "status": "REPRODUCED",
       "detail": null
     },
     {
