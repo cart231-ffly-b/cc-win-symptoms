@@ -531,7 +531,7 @@ TRAPS.append({
 [IO.File]::WriteAllText("$d\deny.cmd", $cmd + "`r`n")
 $fwd = '\"' + ($d -replace '\\', '/') + '/deny.cmd\"'
 $back = ($d + '\deny.cmd') -replace '\\', '\\'
-foreach ($k in @('fwd', 'back')) {
+foreach ($k in @('fwd', 'unq')) {
   $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
   $hook = if ($k -eq 'fwd') { $fwd } else { $back }
   [IO.File]::WriteAllText("$w\s.json", '{"hooks":{"PreToolUse":[{"matcher":"Write|Edit","hooks":[{"type":"command","command":"HOOK"}]}]}}'.Replace('HOOK', $hook))
@@ -540,7 +540,7 @@ foreach ($k in @('fwd', 'back')) {
   Pop-Location
   if ($k -eq 'fwd') { $c = Test-Path "$d\called.txt" }
 }
-$wf = Test-Path "$d\fwd\written.txt"; $wb = Test-Path "$d\back\written.txt"
+$wf = Test-Path "$d\fwd\written.txt"; $wb = Test-Path "$d\unq\written.txt"
 "same deny.cmd: quoted C:/.../deny.cmd -> hook called=$c, written=$wf; unquoted C:\...\deny.cmd -> written=$wb"
 if ((-not $c) -or $wf) { 'CANNOT CHECK (the quoted forward-slash hook did not block: check Git for Windows, disableAllHooks or your settings)' } elseif ($wb) { 'REPRODUCED' } else { 'NOT REPRODUCED' }""",
     "ja": {

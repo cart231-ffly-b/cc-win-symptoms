@@ -33,7 +33,7 @@ $cmd = (@(&#x27;@echo off&#x27;, &#x27;more &gt; nul&#x27;, &#x27;echo x&gt; &qu
 [IO.File]::WriteAllText(&quot;$d\deny.cmd&quot;, $cmd + &quot;`r`n&quot;)
 $fwd = &#x27;\&quot;&#x27; + ($d -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/deny.cmd\&quot;&#x27;
 $back = ($d + &#x27;\deny.cmd&#x27;) -replace &#x27;\\&#x27;, &#x27;\\&#x27;
-foreach ($k in @(&#x27;fwd&#x27;, &#x27;back&#x27;)) {
+foreach ($k in @(&#x27;fwd&#x27;, &#x27;unq&#x27;)) {
   $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
   $hook = if ($k -eq &#x27;fwd&#x27;) { $fwd } else { $back }
   [IO.File]::WriteAllText(&quot;$w\s.json&quot;, &#x27;{&quot;hooks&quot;:{&quot;PreToolUse&quot;:[{&quot;matcher&quot;:&quot;Write|Edit&quot;,&quot;hooks&quot;:[{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;HOOK&quot;}]}]}}&#x27;.Replace(&#x27;HOOK&#x27;, $hook))
@@ -42,7 +42,7 @@ foreach ($k in @(&#x27;fwd&#x27;, &#x27;back&#x27;)) {
   Pop-Location
   if ($k -eq &#x27;fwd&#x27;) { $c = Test-Path &quot;$d\called.txt&quot; }
 }
-$wf = Test-Path &quot;$d\fwd\written.txt&quot;; $wb = Test-Path &quot;$d\back\written.txt&quot;
+$wf = Test-Path &quot;$d\fwd\written.txt&quot;; $wb = Test-Path &quot;$d\unq\written.txt&quot;
 &quot;same deny.cmd: quoted C:/.../deny.cmd -&gt; hook called=$c, written=$wf; unquoted C:\...\deny.cmd -&gt; written=$wb&quot;
 if ((-not $c) -or $wf) { &#x27;CANNOT CHECK (the quoted forward-slash hook did not block: check Git for Windows, disableAllHooks or your settings)&#x27; } elseif ($wb) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></pre>
 <h2>なぜ起きるか</h2>
