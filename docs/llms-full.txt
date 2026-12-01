@@ -315,7 +315,7 @@ t14
 claude -p --allowedTools swallows the prompt after it
 
 Symptom
-claude -p --allowedTools Read "summarize this" stops with "Input must be provided either through stdin or as a prompt argument", although the prompt is right there.
+claude -p --allowedTools Read "summarize this" stops with "Input must be provided either through stdin or as a prompt argument", although the prompt is right there. In 2.1.333 the message is different: "summarize this" was read as a value of --allowedTools, not as a prompt.
 
 Why it happens
 --allowedTools and --add-dir take any number of values. The prompt placed after them is taken as one more tool name.
@@ -324,7 +324,7 @@ Check it in 30 seconds
 $d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
 $o = claude -p --allowedTools Read 'say hi' 2>&1 | Out-String
 ($o.Trim() -split "`n")[0]
-if ($o -match 'Input must be provided') { 'REPRODUCED' } else { 'NOT REPRODUCED' }
+if ($o -match 'Input must be provided|was read as a value of') { 'REPRODUCED' } else { 'NOT REPRODUCED' }
 
 Fix
 Send the prompt on stdin instead of as a positional argument.

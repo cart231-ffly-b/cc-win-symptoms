@@ -23,15 +23,15 @@
 <main>
 <p class="id">T14</p>
 <h1>claude -p --allowedTools の後ろに書いたプロンプトが飲み込まれる</h1>
-<p class="lead">Input must be provided either through stdin or as a prompt argument · claude -p allowedTools プロンプト</p>
+<p class="lead">Input must be provided either through stdin or as a prompt argument · was read as a value of --allowedTools, not as a prompt</p>
 <h2>症状</h2>
-<p>claude -p --allowedTools Read &quot;要約して&quot; が「Input must be provided either through stdin or as a prompt argument」で止まる。プロンプトは書いてあるのに。</p>
+<p>claude -p --allowedTools Read &quot;要約して&quot; が「Input must be provided either through stdin or as a prompt argument」で止まる。プロンプトは書いてあるのに。2.1.333 では文が変わり、「&quot;要約して&quot; was read as a value of --allowedTools, not as a prompt」と出て止まる。</p>
 <h2>30秒で確かめる</h2>
 <p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 $o = claude -p --allowedTools Read &#x27;say hi&#x27; 2&gt;&amp;1 | Out-String
 ($o.Trim() -split &quot;`n&quot;)[0]
-if ($o -match &#x27;Input must be provided&#x27;) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></pre>
+if ($o -match &#x27;Input must be provided|was read as a value of&#x27;) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></pre>
 <h2>なぜ起きるか</h2>
 <p>--allowedTools と --add-dir は値をいくつでも取る。後ろに置いたプロンプトも、許可するツールの名前として飲み込まれる。</p>
 <h2>直し方</h2>
@@ -42,10 +42,10 @@ if ($o -match &#x27;Input must be provided&#x27;) { &#x27;REPRODUCED&#x27; } els
 <p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
 </div>
 <h2>作者の PC での結果</h2>
-<p class="result">Input must be provided ... で止まった</p>
+<p class="result">2.1.333 では was read as a value of --allowedTools ... で止まった（2.1.330 では Input must be provided ...）</p>
 <p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
 <h2>こんな言葉で探した人へ</h2>
-<ul class="tags"><li>Input must be provided either through stdin or as a prompt argument</li><li>claude -p allowedTools プロンプト</li><li>claude -p --add-dir エラー</li></ul>
+<ul class="tags"><li>Input must be provided either through stdin or as a prompt argument</li><li>was read as a value of --allowedTools, not as a prompt</li><li>claude -p allowedTools プロンプト</li><li>claude -p --add-dir エラー</li></ul>
 <h2>関連</h2>
 <ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
 <h2>ほかの症状</h2>

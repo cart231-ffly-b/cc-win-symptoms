@@ -23,15 +23,15 @@
 <main>
 <p class="id">T14</p>
 <h1>claude -p --allowedTools swallows the prompt after it</h1>
-<p class="lead">Input must be provided either through stdin or as a prompt argument · claude -p allowedTools prompt ignored</p>
+<p class="lead">Input must be provided either through stdin or as a prompt argument · was read as a value of --allowedTools, not as a prompt</p>
 <h2>Symptom</h2>
-<p>claude -p --allowedTools Read &quot;summarize this&quot; stops with &quot;Input must be provided either through stdin or as a prompt argument&quot;, although the prompt is right there.</p>
+<p>claude -p --allowedTools Read &quot;summarize this&quot; stops with &quot;Input must be provided either through stdin or as a prompt argument&quot;, although the prompt is right there. In 2.1.333 the message is different: &quot;summarize this&quot; was read as a value of --allowedTools, not as a prompt.</p>
 <h2>Check it in 30 seconds</h2>
 <p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude once, so it takes about a minute.</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 $o = claude -p --allowedTools Read &#x27;say hi&#x27; 2&gt;&amp;1 | Out-String
 ($o.Trim() -split &quot;`n&quot;)[0]
-if ($o -match &#x27;Input must be provided&#x27;) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></pre>
+if ($o -match &#x27;Input must be provided|was read as a value of&#x27;) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></pre>
 <h2>Why it happens</h2>
 <p>--allowedTools and --add-dir take any number of values. The prompt placed after them is taken as one more tool name.</p>
 <h2>Fix</h2>
@@ -42,10 +42,10 @@ if ($o -match &#x27;Input must be provided&#x27;) { &#x27;REPRODUCED&#x27; } els
 <p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
 </div>
 <h2>On the author&#x27;s machine</h2>
-<p class="result">stopped with Input must be provided ...</p>
+<p class="result">2.1.333 stopped with was read as a value of --allowedTools ... (2.1.330 stopped with Input must be provided ...)</p>
 <p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
 <h2>If you searched for</h2>
-<ul class="tags"><li>Input must be provided either through stdin or as a prompt argument</li><li>claude -p allowedTools prompt ignored</li><li>claude code --add-dir prompt error</li></ul>
+<ul class="tags"><li>Input must be provided either through stdin or as a prompt argument</li><li>was read as a value of --allowedTools, not as a prompt</li><li>claude -p allowedTools prompt ignored</li><li>claude code --add-dir prompt error</li></ul>
 <h2>Related</h2>
 <ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
 <div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
