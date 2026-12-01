@@ -50,7 +50,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1 -SkipClaude  # c
 ## 公開（本人）
 
 リポジトリのルートで実行: `powershell -NoProfile -ExecutionPolicy Bypass -File .\publish.ps1`
-   - 公開リポジトリを作る → **main だけ** push（backup ブランチは本名入りなので出さない）→ Pages を main の `/docs` で有効にする
+   - 公開リポジトリを作る → **main だけ** push → Pages を main の `/docs` で有効にする
    - 先に止まる条件: gh 未ログイン・main 以外にいる・未コミットの変更・main に noreply 以外の作者メール
    - `-DryRun` を付けると何もせず確認だけ（作者の PC で通ることを確認済み）
 3. URL は `https://cart231-ffly-b.github.io/cc-win-symptoms/` を仮定している（`build.py` の `BASE`。違ったら直して build）
