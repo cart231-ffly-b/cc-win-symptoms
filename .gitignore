@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+
+# 作業の指示書（内部のメモ）と試験の一時物は公開しない
+BRIEF-*.md
+.pytest_cache/
