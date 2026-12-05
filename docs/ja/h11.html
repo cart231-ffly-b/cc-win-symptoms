@@ -23,6 +23,7 @@
 <main>
 <p class="id">H11</p>
 <h1>Windows の Claude Code の Bash ツールで、%TEMP% の下への cd が次の呼び出しで取り消される</h1>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.333 までは再現し、2.1.334〜2.1.336 では再現しませんでした（2026-12-05 に確認）。</p>
 <p class="lead">Claude Code Shell cwd was reset · Claude Code cd 戻る Temp</p>
 <h2>症状</h2>
 <p>Bash ツールで %TEMP%（AppData\Local\Temp）の下のフォルダに cd したのに、次の呼び出しでは元のフォルダに戻っていて、「Shell cwd was reset to ...」と出る。同じ場所でも Temp 以外の隣のフォルダ（AppData\Local\Microsoft など）への cd は残る。</p>
@@ -57,7 +58,7 @@ if (-not $p1.EndsWith(&#x27;/sub&#x27;)) { &#x27;CANNOT CHECK (cd did not work e
 <h2>関連</h2>
 <ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
 <h2>ほかの症状</h2>
-<ul><li><a href="h10.html">Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる</a></li><li><a href="h12.html">Claude Code の PowerShell ツールで、cd したフォルダが次の呼び出しで元に戻る</a></li><li><a href="h09.html">Claude Code の Bash ツールで、$$( を含むコマンドが「削除の安全確認」で止まる</a></li><li><a href="h13.html">claude -p の --json-schema が、道具を絞った --agent を付けると黙って効かない（成功のまま）</a></li></ul>
+<ul><li><a href="h10.html">Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる</a></li><li><a href="h12.html">Claude Code の PowerShell ツールで、cd したフォルダが次の呼び出しで元に戻る</a></li><li><a href="h09.html">Claude Code の Bash ツールで、$$( を含むコマンドが「削除の安全確認」で止まる</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li><li><a href="h13.html">claude -p の --json-schema が、道具を絞った --agent を付けると黙って効かない（成功のまま）</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>
 </main>
 <footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>

@@ -23,6 +23,7 @@
 <main>
 <p class="id">H09</p>
 <h1>Claude Code の Bash ツールで、$$( を含むコマンドが「削除の安全確認」で止まる</h1>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.334 までは再現し、2.1.335〜2.1.336 では再現しませんでした（2026-12-05 に確認）。</p>
 <p class="lead">Claude Code can&#x27;t rule out a dangerous removal · Claude Code Bash 止まる rm</p>
 <h2>症状</h2>
 <p>削除をしていないのに、Bash ツールの呼び出しが「危ない削除かもしれない」という確認で止まり、コマンドが動かない。コマンドの中に $$( という並び（ドル記号2つと丸括弧）がある。確認なしで動くモード（bypassPermissions）でも止まる。</p>
@@ -57,7 +58,7 @@ echo &quot;a\$\$(b&quot;</code></pre>
 <h2>関連</h2>
 <ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
 <h2>ほかの症状</h2>
-<ul><li><a href="h08.html">claude -w -p が終わったあとも、git の worktree のロックが残って消せない</a></li><li><a href="h10.html">Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる</a></li><li><a href="h07.html">Claude Code で裏の Bash を TaskStop で止めても、&amp; やパイプで動かしたプロセスが残る</a></li><li><a href="h11.html">Windows の Claude Code の Bash ツールで、%TEMP% の下への cd が次の呼び出しで取り消される</a></li></ul>
+<ul><li><a href="h08.html">claude -w -p が終わったあとも、git の worktree のロックが残って消せない</a></li><li><a href="h10.html">Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる</a></li><li><a href="h07.html">Claude Code で裏の Bash を TaskStop で止めても、&amp; やパイプで動かしたプロセスが残る</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li><li><a href="h11.html">Windows の Claude Code の Bash ツールで、%TEMP% の下への cd が次の呼び出しで取り消される</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li></ul>
 <p><a href="index.html">一覧へ</a></p>
 </main>
 <footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>

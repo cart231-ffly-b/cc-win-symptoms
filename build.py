@@ -128,6 +128,9 @@ T = {
         "why": "なぜ起きるか",
         "fix": "直し方",
         "result": "作者の PC での結果",
+        "gone": "作者の PC では、この確かめ方で Claude Code {until} までは再現し、{span} では再現しませんでした（{date} に確認）。",
+        "gone_span": "{since}〜{checked}",
+        "gone_tag": "（作者の PC では {checked} で再現せず）",
         "search": "こんな言葉で探した人へ",
         "more": "ほかの症状",
         "related": "関連",
@@ -161,6 +164,9 @@ T = {
         "why": "Why it happens",
         "fix": "Fix",
         "result": "On the author's machine",
+        "gone": "On the author's PC, this check reproduced through Claude Code {until} and did not reproduce in {span} (checked on {date}).",
+        "gone_span": "{since}–{checked}",
+        "gone_tag": "(did not reproduce in {checked} on the author's PC)",
         "search": "If you searched for",
         "more": "Other symptoms",
         "related": "Related",
@@ -198,7 +204,9 @@ pre{position:relative;background:var(--code);border:1px solid var(--line);border
 pre code{font-family:inherit}
 pre button{position:absolute;top:8px;right:8px;font:12px system-ui;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
 .note{font-size:14px;color:var(--muted)}
-.result{background:var(--card);border-left:3px solid var(--ok);padding:10px 14px;border-radius:4px}
+.result,.gone{background:var(--card);border-left:3px solid var(--ok);padding:10px 14px;border-radius:4px}
+.gone{border-left-color:var(--muted)}
+.gone-tag{font-size:.85em;color:var(--muted)}
 ul.tags{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 ul.tags li{border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:14px;color:var(--muted)}
 ol.list{padding:0;list-style:none}
@@ -348,7 +356,11 @@ def category(trap_id):
 
 
 def trap_link(tr, lang):
-    return anchor(tr[lang]["title"], f"{tr['id']}.html")
+    link = anchor(tr[lang]["title"], f"{tr['id']}.html")
+    if "gone" in tr:
+        tag = T[lang]["gone_tag"].format(checked=e(tr["gone"]["checked"]))
+        link += f' <span class="gone-tag">{tag}</span>'
+    return link
 
 
 def related_traps(trap_id):
@@ -395,6 +407,12 @@ def page(tr, lang):
                 alternates=alternates, og_type="article")]
     out.append(f'<header><a href="index.html">{e(t["index"])}</a><a href="../{other}/{tr["id"]}.html" hreflang="{other}">{e(t["other"])}</a></header>\n<main>\n')
     out.append(f'<p class="id">{tr["id"].upper()}</p>\n<h1>{e(d["title"])}</h1>\n')
+    if "gone" in tr:
+        gone = tr["gone"]
+        span = e(gone["checked"]) if gone["since"] == gone["checked"] else t["gone_span"].format(
+            since=e(gone["since"]), checked=e(gone["checked"]))
+        notice = t["gone"].format(until=e(gone["until"]), span=span, date=e(gone["date"]))
+        out.append(f'<p class="gone">{notice}</p>\n')
     out.append(f'<p class="lead">{e(" · ".join(d["search"][:2]))}</p>\n')
     out.append(f'<h2>{e(t["symptom"])}</h2>\n<p>{e(d["symptom"])}</p>\n')
     note = t["check_note"]
@@ -700,6 +718,8 @@ def main():
             raise SystemExit(f"{tr['id']}: check snippet must be ASCII-only, found {bad[:3]}")
         # CRLF so the file is also fine for anyone opening it in Notepad
         (CHECKS / f"{tr['id']}.ps1").write_bytes(src.replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii") + b"\r\n")
+    gone_ids = sorted(tr["id"] for tr in TRAPS if "gone" in tr)
+    (CHECKS / "gone.txt").write_text("".join(f"{trap_id}\n" for trap_id in gone_ids), encoding="ascii", newline="\n")
     write_doctor()
     write_llms()
     (DOCS / "sitemap.xml").write_text(

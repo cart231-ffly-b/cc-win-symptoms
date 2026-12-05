@@ -600,6 +600,7 @@ if ((-not $long) -and ($names -match [regex]::Escape($short))) """ + YES + r"""
 
 TRAPS.append({
     "id": "h07",
+    "gone": {"until": "2.1.335", "since": "2.1.336", "checked": "2.1.336", "date": "2026-12-05"},
     "claude": True,
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\p.txt", "Do exactly these steps and nothing else:`n1. Use the Bash tool with run_in_background set to true to run exactly this command: sleep 123 & timeout 124 sleep 122 & sleep 125 | cat`n2. Use the TaskStop tool to stop that background task.`n3. Reply STOPPED and the task id.")
 Push-Location $d
@@ -668,6 +669,7 @@ if ($wt -lt 2) { 'CANNOT CHECK (claude -w did not make a worktree: check that gi
 
 TRAPS.append({
     "id": "h09",
+    "gone": {"until": "2.1.334", "since": "2.1.335", "checked": "2.1.336", "date": "2026-12-05"},
     "claude": True,
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\p1.txt", 'Run exactly this Bash command and nothing else, then stop: echo ''a$$(b'' > x.txt')
 [IO.File]::WriteAllText("$d\p2.txt", 'Run exactly this Bash command and nothing else, then stop: echo ''a$(b'' > y.txt')
@@ -768,6 +770,7 @@ if ((-not $r0) -or (-not $r1)) { 'CANNOT CHECK (the PowerShell tool did not run:
 
 TRAPS.append({
     "id": "h11",
+    "gone": {"until": "2.1.333", "since": "2.1.334", "checked": "2.1.336", "date": "2026-12-05"},
     "claude": True,
     "check": HEAD + r"""New-Item -ItemType Directory "$d\sub" -Force | Out-Null
 $u = $d -replace '\\', '/'
@@ -956,6 +959,7 @@ if (-not $cwd) { 'CANNOT CHECK (no init line from claude -p: check that claude -
 
 TRAPS.append({
     "id": "h14",
+    "gone": {"until": "2.1.333", "since": "2.1.334", "checked": "2.1.336", "date": "2026-12-05"},
     "claude": True,
     "check": HEAD + r"""$hook = @'
 import json, sys

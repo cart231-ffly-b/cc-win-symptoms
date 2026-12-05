@@ -14,7 +14,9 @@ pre{position:relative;background:var(--code);border:1px solid var(--line);border
 pre code{font-family:inherit}
 pre button{position:absolute;top:8px;right:8px;font:12px system-ui;padding:4px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);cursor:pointer}
 .note{font-size:14px;color:var(--muted)}
-.result{background:var(--card);border-left:3px solid var(--ok);padding:10px 14px;border-radius:4px}
+.result,.gone{background:var(--card);border-left:3px solid var(--ok);padding:10px 14px;border-radius:4px}
+.gone{border-left-color:var(--muted)}
+.gone-tag{font-size:.85em;color:var(--muted)}
 ul.tags{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 ul.tags li{border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:14px;color:var(--muted)}
 ol.list{padding:0;list-style:none}
