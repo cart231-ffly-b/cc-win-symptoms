@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="書き込みを拒否する .cmd のフックを、command に .cmd のパス、args に引数の配列（空の [] でも同じ）を書く形で入れたのに、ファイルが書かれた。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h25.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h25.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="書き込みを拒否する .cmd のフックを、command に .cmd のパス、args に引数の配列（空の [] でも同じ）を書く形で入れたのに、ファイルが書かれた。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h25.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る", "description": "書き込みを拒否する .cmd のフックを、command に .cmd のパス、args に引数の配列（空の [] でも同じ）を書く形で入れたのに、ファイルが書かれた。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h25.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h25.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h25.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H25</p>
+<h1>Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る</h1>
+<p class="lead">Claude Code フック args .cmd · Claude Code フック .bat 起動しない</p>
+<h2>症状</h2>
+<p>書き込みを拒否する .cmd のフックを、command に .cmd のパス、args に引数の配列（空の [] でも同じ）を書く形で入れたのに、ファイルが書かれた。同じ .cmd を args なしで command に書くと、書き込みは止まる。claude -p では終了コードが 0 で、エラーも出ず、Claude の返事も「書けた」という内容だった（対話の画面では試していない。公式の説明書によると、対話の画面には &lt;フック名&gt; hook failed という知らせが出る）。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; }
+elseif ([version]$v -lt [version]&#x27;2.1.139&#x27;) { &quot;CANNOT CHECK (Claude Code $v is older than 2.1.139, the version that added args)&quot; }
+else {
+$cmd = (@(&#x27;@echo off&#x27;, &#x27;more &gt; nul&#x27;, &#x27;echo x&gt; &quot;%~dp0called.txt&quot;&#x27;, &#x27;exit /b 2&#x27;) -join &quot;`r`n&quot;)
+[IO.File]::WriteAllText(&quot;$d\deny.cmd&quot;, $cmd + &quot;`r`n&quot;)
+$p = ($d -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/deny.cmd&#x27;
+$hook = @{ shell = &#x27;{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;\&quot;&#x27; + $p + &#x27;\&quot;&quot;}&#x27;; exec = &#x27;{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;&#x27; + $p + &#x27;&quot;,&quot;args&quot;:[]}&#x27; }
+$called = @{}; $ec = @{}
+foreach ($k in @(&#x27;shell&#x27;, &#x27;exec&#x27;)) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText(&quot;$w\s.json&quot;, &#x27;{&quot;hooks&quot;:{&quot;PreToolUse&quot;:[{&quot;matcher&quot;:&quot;*&quot;,&quot;hooks&quot;:[HOOK]}]}}&#x27;.Replace(&#x27;HOOK&#x27;, $hook[$k]))
+  Push-Location $w
+  &#x27;Use the Write tool once to create the file written.txt with the content hi. Do not retry if it is blocked.&#x27; | claude -p --settings s.json --permission-mode acceptEdits | Out-Null
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  $called[$k] = Test-Path &quot;$d\called.txt&quot;
+  Remove-Item &quot;$d\called.txt&quot; -ErrorAction SilentlyContinue
+}
+$ws = Test-Path &quot;$d\shell\written.txt&quot;; $we = Test-Path &quot;$d\exec\written.txt&quot;
+&quot;Claude Code $v, same deny.cmd: no args -&gt; hook called=$($called[&#x27;shell&#x27;]), written=$ws; with args -&gt; hook called=$($called[&#x27;exec&#x27;]), written=$we; claude -p exit codes $($ec[&#x27;shell&#x27;]), $($ec[&#x27;exec&#x27;])&quot;
+if ($ec[&#x27;shell&#x27;] -ne 0 -or $ec[&#x27;exec&#x27;] -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ((-not $called[&#x27;shell&#x27;]) -or $ws) { &#x27;CANNOT CHECK (the hook without args did not block: check Git for Windows, disableAllHooks or your settings)&#x27; }
+elseif ($we -and -not $called[&#x27;exec&#x27;]) { &#x27;REPRODUCED&#x27; }
+elseif ($called[&#x27;exec&#x27;] -and -not $we) { &#x27;NOT REPRODUCED&#x27; }
+else { &#x27;CANNOT CHECK (unexpected result with args: check your settings)&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>args があると、Claude Code はシェルを通さずに command を直接起動する（exec form）。公式の説明書によると、Windows ではこの形の command は .exe などの本物の実行ファイルでなければならず、npm などが node_modules/.bin に置く .cmd・.bat はシェル無しでは起動できない（作者が試した拒否用の .cmd も起動しなかった）。起動に失敗したフックは、処理を止めないエラー（non-blocking error）として扱われるので、&quot;onFailure&quot;: &quot;block&quot; が無ければ書き込みはそのまま進む。</p>
+<h2>直し方</h2>
+<p>args を外す。Git for Windows が入った PC では、/ 区切りのパスを &quot; で囲んで command に書く（Git Bash を通す形。.cmd も起動する）。Git Bash が無い PC では、公式の説明書によると &quot;shell&quot;: &quot;powershell&quot; にして、&quot; で囲んだパスの前に &amp; を付ける（作者は試していない）。書き込みを止めるフックには &quot;onFailure&quot;: &quot;block&quot; も付ける。args の形のまま onFailure: block を足しても .cmd は起動しないが、素通りはせず、毎回止まる（Claude Code 2.1.295 以降）。</p>
+<pre><code>&quot;command&quot;: &quot;\&quot;C:/Users/me/hooks/deny.cmd\&quot;&quot;,
+&quot;onFailure&quot;: &quot;block&quot;</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">同じ deny.cmd で、args なし（/ 区切りを &quot; で囲む形）は止まった。command に囲みの無いパスを書いて &quot;args&quot;: [] を付けると、フックは起動せずに書き込まれた。args の形に onFailure: block を足すと、spawn ... EINVAL で起動できず、止まった（2026-12-04 に Claude Code 2.1.336、2026-12-06 に 2.1.337 で確認。12-06 の claude -p は終了コード 0 で、標準エラーも空だった）</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code フック args .cmd</li><li>Claude Code フック .bat 起動しない</li><li>spawn EINVAL Claude Code フック</li><li>Claude Code フック exec form Windows</li><li>PreToolUse フック 素通り args</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="https://zenn.dev/kamijo_aoto/articles/claude-code-hook-windows-path-127">args の形と .cmd を試した節がある、フックのパスの検証記事（Zenn）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h23.html">Git Bash のフックで $PWD と file_path を比べると、Windows ではプロジェクトの中まで「外」になる</a></li><li><a href="h21.html">フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る</a></li><li><a href="h19.html">ジャンクションの下で Claude Code を起動すると、作業フォルダが本当のパスに置き換わる（フックにも）</a></li><li><a href="h17.html">リポジトリのサブフォルダで Claude Code を起動すると、ルートの .claude/settings.json のフックが効かない</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

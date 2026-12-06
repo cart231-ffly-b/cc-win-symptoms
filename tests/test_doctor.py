@@ -57,7 +57,7 @@ def test_gallery_build(doctor_source):
     assert metadata.startswith("<#PSScriptInfo\n")
     assert re.search(r"^\.VERSION 1\.0\.0$", metadata, re.M)
     assert re.search(r"^\.GUID [0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", metadata, re.M)
-    description = "Checks which of 40 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC."
+    description = "Checks which of 41 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC."
     assert f".DESCRIPTION {description}" in metadata.splitlines()
     assert help_block == f"<#\n.DESCRIPTION\n{description}\n"
     assert body == doctor_source
@@ -69,7 +69,7 @@ def test_llms_build(doctor_source):
     links = re.findall(rf"^\- \[.+\]\({re.escape(BASE)}en/([a-z]\d{{2}})\.html\)$", index, re.M)
     full_ids = re.findall(r"^[a-z]\d{2}$", full, re.M)
     expected_ids = [tr["id"] for tr in TRAPS]
-    assert len(links) == 40
+    assert len(links) == 41
     assert sorted(links) == sorted(expected_ids)
     assert full_ids == expected_ids
     assert f"`irm {BASE}doctor.ps1 | iex`" in index

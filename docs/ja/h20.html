@@ -27,7 +27,7 @@
 <h2>症状</h2>
 <p>Claude Code が PowerShell ツールで robocopy などを動かすと、コピーはできているのに Exit code 1 の失敗として返り、Claude がやり直したり、コマンドを書き換えたりする。最後の文は成功している。</p>
 <h2>30秒で確かめる</h2>
-<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 [IO.File]::WriteAllText(&quot;$d\s.json&quot;, &#x27;{&quot;env&quot;:{&quot;CLAUDE_CODE_USE_POWERSHELL_TOOL&quot;:&quot;1&quot;}}&#x27;)
 Push-Location $d

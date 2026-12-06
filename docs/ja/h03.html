@@ -27,7 +27,7 @@
 <h2>症状</h2>
 <p>書き込みを止めるフックも、通知のフックも、何も動かない。エラーも警告も出ない。試しに一時的に止めたつもりの設定が、そのまま残っていることがある。</p>
 <h2>30秒で確かめる</h2>
-<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 foreach ($f in @(&quot;$env:USERPROFILE\.claude\settings.json&quot;, &quot;$PWD\.claude\settings.json&quot;, &quot;$PWD\.claude\settings.local.json&quot;)) {
   if (Test-Path -LiteralPath $f) { try { $v = (Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json).disableAllHooks; &quot;your settings: $f -&gt; disableAllHooks=$v&quot; } catch { &quot;your settings: $f -&gt; not valid JSON&quot; } }

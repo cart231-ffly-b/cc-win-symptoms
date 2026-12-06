@@ -27,7 +27,7 @@
 <h2>症状</h2>
 <p>Claude Code にタブを空白に揃えさせたら、タブが消えただけで空白が入っていない（a&lt;TAB&gt;b が ab になる）。ツールは置き換えが済んだと返す。Write で書いたファイルも、行末の空白が消えている。.md のファイルでは起きない。</p>
 <h2>30秒で確かめる</h2>
-<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 [IO.File]::WriteAllText(&quot;$d\case.txt&quot;, &quot;a`tb`tc`n1`t2`t3`n&quot;)
 Push-Location $d

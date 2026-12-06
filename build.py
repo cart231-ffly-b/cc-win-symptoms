@@ -30,15 +30,26 @@ BASE = "https://cart231-ffly-b.github.io/cc-win-symptoms/"
 DOCTOR_COMMAND = f"irm {BASE}doctor.ps1 | iex"
 DOCTOR_VERSION = "1.0.0"
 DOCTOR_GUID = "ee622f86-f1db-44e3-836c-aa9fa81cda6d"
-DOCTOR_DESCRIPTION = "Checks which of 40 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC."
+DOCTOR_DESCRIPTION = "Checks which of 41 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC."
 INDEXNOW_KEY = "5e01d4778f176e4b4d7c7fbda4d1fbcd"
 TRAPS_REPO = "https://github.com/cart231-ffly-b/claude-code-windows-traps"
 ZENN_AUTHOR = "https://zenn.dev/kamijo_aoto"
 SLIDE_KATA = "https://cart231-ffly-b.github.io/slide-kata/"
-ZENN_ARTICLES = {
-    "h04": ("日本語フォルダと拒否フックの検証記事（Zenn）", f"{ZENN_AUTHOR}/articles/claude-code-hook-japanese-path"),
-    "h05": ("Windows のパスとフックの検証記事（Zenn）", f"{ZENN_AUTHOR}/articles/claude-code-hook-windows-path-127"),
-}
+_Z = (  # Japanese pages link to the Zenn article that covers the same symptom (checked against each article on 2026-12-06)
+    ("claude-code-hook-timeout-passes", "フックの時間切れと -Command の検証記事（Zenn）", ("h01", "h02")),
+    ("claude-code-hook-japanese-path", "日本語フォルダと拒否フックの検証記事（Zenn）", ("h04",)),
+    ("claude-code-hook-windows-path-127", "Windows のパスとフックの検証記事（Zenn）", ("h05",)),
+    ("claude-code-hook-windows-path-127", "args の形と .cmd を試した節がある、フックのパスの検証記事（Zenn）", ("h25",)),
+    ("windows-claude-code-83-shortname", "8.3 の短い名前で書かせる検証記事（Zenn）", ("h06",)),
+    ("claude-code-bash-orphan-processes", "裏の Bash を止めても残るプロセスの検証記事（Zenn）", ("h07",)),
+    ("claude-code-worktree-lock", "worktree のロックが残る検証記事（Zenn）", ("h08",)),
+    ("claude-code-bash-backslash-pair", "Bash ツールのバックスラッシュの検証記事（Zenn）", ("h10",)),
+    ("claude-code-powershell-cwd-reset", "PowerShell ツールの作業フォルダの検証記事（Zenn）", ("h12",)),
+    ("powershell-command-exitcode-2-to-1", "終了コードの 2 が 1 になる検証記事（Zenn）", ("t01",)),
+    ("windows-claude-code-mojibake-6", "文字化けなど6つの原因の検証記事（Zenn）", ("t04", "t05", "t06", "t07", "t08", "t09")),
+    ("codex-cli-windows-japanese-mojibake", "Codex CLI の文字化けの検証記事（Zenn）", ("c01", "c02")),
+)
+ZENN_ARTICLES = {tid: (label, f"{ZENN_AUTHOR}/articles/{slug}") for slug, label, ids in _Z for tid in ids}
 GUIDES = {
     "hooks-guide.html": (
         "Claude Code のフックが効かない・素通りする原因と対策まとめ",
@@ -51,7 +62,7 @@ GUIDES = {
 }
 
 HOOK_GROUPS = (
-    ("起動しない", ("h03", "h05", "h17", "h21")),
+    ("起動しない", ("h03", "h05", "h17", "h21", "h25")),
     ("拒否が通らない", ("h01", "h02", "h04")),
     ("パス判定がずれる", ("h19", "h23")),
 )
@@ -116,14 +127,14 @@ LINKS = {
 T = {
     "ja": {
         "site": "Windows で Claude Code が黙って壊れるとき",
-        "index_title": "Windows で Claude Code が黙って壊れるとき — フック・PowerShell・Codex CLI の40症状と直し方",
+        "index_title": "Windows で Claude Code が黙って壊れるとき — フック・PowerShell・Codex CLI の41症状と直し方",
         "index_description": f"Windows で起きる Claude Code、PowerShell、Codex CLI の{len(TRAPS)}件の症状を掲載。"
                              "症状ごとに30秒で確かめるコードと直し方を紹介します。",
         "lead": "エラーは出ないのに、結果だけが違う。Windows で起きる Claude Code のフックの素通りや、PowerShell・Codex CLI の文字化けなどの症状に、確かめ方・原因・直し方を添えました。どれも作者の PC で実際に起きたものです。",
         "symptom": "症状",
         "check": "30秒で確かめる",
         "check_note": "PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。",
-        "check_claude": "claude を1回呼ぶので、1分ほどかかります。",
+        "check_claude": "claude を呼ぶので、1分ほどかかります。",
         "check_slow": "25秒ほどかかります。",
         "why": "なぜ起きるか",
         "fix": "直し方",
@@ -152,14 +163,14 @@ T = {
     },
     "en": {
         "site": "When Claude Code breaks silently on Windows",
-        "index_title": "When Claude Code breaks silently on Windows — 40 hook, PowerShell and Codex CLI symptoms and fixes",
+        "index_title": "When Claude Code breaks silently on Windows — 41 hook, PowerShell and Codex CLI symptoms and fixes",
         "index_description": f"Explore {len(TRAPS)} Windows symptoms across Claude Code, PowerShell and Codex CLI. "
                              "Find 30-second check scripts and fixes organized by symptom.",
         "lead": "No error, just a wrong result. Each page takes one symptom you meet when running Claude Code or scripts unattended on Windows: a 30-second check, the cause and the fix. Every one happened on the author's machine.",
         "symptom": "Symptom",
         "check": "Check it in 30 seconds",
         "check_note": "Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine.",
-        "check_claude": "It calls claude once, so it takes about a minute.",
+        "check_claude": "It calls claude, so it takes about a minute.",
         "check_slow": "It takes about 25 seconds.",
         "why": "Why it happens",
         "fix": "Fix",

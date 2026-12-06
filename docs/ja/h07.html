@@ -28,7 +28,7 @@
 <h2>症状</h2>
 <p>Claude Code に裏で動かさせた Bash を TaskStop で止め、claude -p も終わったのに、タスクマネージャーに sleep.exe や cat.exe、timeout.exe が残っている。tail -f や繰り返しだと残り続け、PC が重くなる。翌晩の実行とぶつかることもある。</p>
 <h2>30秒で確かめる</h2>
-<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 [IO.File]::WriteAllText(&quot;$d\p.txt&quot;, &quot;Do exactly these steps and nothing else:`n1. Use the Bash tool with run_in_background set to true to run exactly this command: sleep 123 &amp; timeout 124 sleep 122 &amp; sleep 125 | cat`n2. Use the TaskStop tool to stop that background task.`n3. Reply STOPPED and the task id.&quot;)
 Push-Location $d
@@ -56,7 +56,7 @@ if ($o -notmatch &#x27;STOPPED&#x27;) { &#x27;CANNOT CHECK (claude did not repor
 <h2>こんな言葉で探した人へ</h2>
 <ul class="tags"><li>Claude Code TaskStop プロセス 残る</li><li>Claude Code バックグラウンド 止まらない</li><li>claude -p 終わったのに sleep 残る</li><li>Claude Code Windows 孤児プロセス</li><li>run_in_background 止まらない</li></ul>
 <h2>関連</h2>
-<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="https://zenn.dev/kamijo_aoto/articles/claude-code-bash-orphan-processes">裏の Bash を止めても残るプロセスの検証記事（Zenn）</a></li></ul>
 <h2>ほかの症状</h2>
 <ul><li><a href="h06.html">Windows の短い名前（8.3）で Claude Code に Write・Edit させると、元のファイル名が消える</a></li><li><a href="h08.html">claude -w -p が終わったあとも、git の worktree のロックが残って消せない</a></li><li><a href="h09.html">Claude Code の Bash ツールで、$$( を含むコマンドが「削除の安全確認」で止まる</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li><li><a href="h10.html">Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>

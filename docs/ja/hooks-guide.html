@@ -28,6 +28,7 @@
 <tr><td><a href="h05.html">Claude Code のフックのパスを \ で書くと、フックが起動せず書き込みが通る（終了コード 127）</a></td><td>書き込みを拒否するフックを入れたのに、ファイルが書かれた。フックのスクリプトは、手で動かすと確かに拒否する。設定の command に C:\...\deny.cmd のような \ 区切りのパスか、空白入りのパスを囲まずに書いている。エラーも警告も出ない。</td></tr>
 <tr><td><a href="h17.html">リポジトリのサブフォルダで Claude Code を起動すると、ルートの .claude/settings.json のフックが効かない</a></td><td>リポジトリの直下の .claude/settings.json に入れた書き込みを止めるフックが、ときどき動かない。動かなかった回は、エディタの端末やスクリプトが、リポジトリの下のフォルダで claude を起動していた。エラーも警告も出ない。</td></tr>
 <tr><td><a href="h21.html">フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る</a></td><td>書き込みを止めるフックを powershell.exe -File &lt;スクリプト&gt; で呼び、onFailure: block も付けていたのに、スクリプトを移したあとから書き込みが止まらない。エラーも出ない。</td></tr>
+<tr><td><a href="h25.html">Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る</a></td><td>書き込みを拒否する .cmd のフックを、command に .cmd のパス、args に引数の配列（空の [] でも同じ）を書く形で入れたのに、ファイルが書かれた。同じ .cmd を args なしで command に書くと、書き込みは止まる。claude -p では終了コードが 0 で、エラーも出ず、Claude の返事も「書けた」という内容だった（対話の画面では試していない。公式の説明書によると、対話の画面には &lt;フック名&gt; hook failed という知らせが出る）。</td></tr>
 </tbody>
 </table></div>
 <h2>拒否が通らない</h2>

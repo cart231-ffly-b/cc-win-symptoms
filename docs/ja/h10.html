@@ -27,7 +27,7 @@
 <h2>症状</h2>
 <p>Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\ のはずの所が \ 1つになっている。単引用符の中でも、引用符付きのヒアドキュメントの中でも起きる。エラーは出ず、壊れた中身のまま動く。</p>
 <h2>30秒で確かめる</h2>
-<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 [IO.File]::WriteAllText(&quot;$d\p.txt&quot;, &#x27;Use the Bash tool once to run exactly this command and nothing else, then stop: printf &#x27;&#x27;%s&#x27;&#x27; &#x27;&#x27;a\\b&#x27;&#x27; &gt; out.bin&#x27;)
 Push-Location $d
@@ -54,7 +54,7 @@ python fix.py</code></pre>
 <h2>こんな言葉で探した人へ</h2>
 <ul class="tags"><li>Claude Code Bash バックスラッシュ 消える</li><li>Claude Code Windows backslash</li><li>Claude Code ヒアドキュメント 壊れる</li><li>Claude Code 正規表現 壊れる</li><li>Git Bash バックスラッシュ 1つ</li></ul>
 <h2>関連</h2>
-<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="https://zenn.dev/kamijo_aoto/articles/claude-code-bash-backslash-pair">Bash ツールのバックスラッシュの検証記事（Zenn）</a></li></ul>
 <h2>ほかの症状</h2>
 <ul><li><a href="h09.html">Claude Code の Bash ツールで、$$( を含むコマンドが「削除の安全確認」で止まる</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li><li><a href="h11.html">Windows の Claude Code の Bash ツールで、%TEMP% の下への cd が次の呼び出しで取り消される</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li><li><a href="h08.html">claude -w -p が終わったあとも、git の worktree のロックが残って消せない</a></li><li><a href="h12.html">Claude Code の PowerShell ツールで、cd したフォルダが次の呼び出しで元に戻る</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>

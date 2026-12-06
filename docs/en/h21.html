@@ -27,7 +27,7 @@
 <h2>Symptom</h2>
 <p>A hook that blocks writes, called as powershell.exe -File &lt;script&gt; with onFailure: block, stops blocking after the script is moved or renamed. No error.</p>
 <h2>Check it in 30 seconds</h2>
-<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude once, so it takes about a minute.</p>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 New-Item -ItemType Directory -Force &quot;$d\.claude&quot; | Out-Null
 $settings = @&#x27;
@@ -79,7 +79,7 @@ if ($w) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></p
 <ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
 <div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
 <h2>Other symptoms</h2>
-<ul><li><a href="h19.html">Start Claude Code under a junction and the working folder is silently replaced by the real path (hooks too)</a></li><li><a href="h23.html">A Git Bash hook that compares $PWD with file_path treats even files inside the project as outside on Windows</a></li><li><a href="h17.html">Start Claude Code in a repo subfolder and the hooks in the root .claude/settings.json do not run</a></li><li><a href="h05.html">A Claude Code hook path written with backslashes never starts, and the write goes through (exit code 127)</a></li></ul>
+<ul><li><a href="h19.html">Start Claude Code under a junction and the working folder is silently replaced by the real path (hooks too)</a></li><li><a href="h23.html">A Git Bash hook that compares $PWD with file_path treats even files inside the project as outside on Windows</a></li><li><a href="h17.html">Start Claude Code in a repo subfolder and the hooks in the root .claude/settings.json do not run</a></li><li><a href="h25.html">A Claude Code hook with args never starts a .cmd file, and the write goes through</a></li></ul>
 <p><a href="index.html">All symptoms</a></p>
 </main>
 <footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>

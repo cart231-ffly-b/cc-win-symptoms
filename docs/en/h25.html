@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Claude Code hook with args never starts a .cmd file, and the write goes through | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="A Claude Code hook with args never starts a .cmd file, and the write goes through. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h25.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="A Claude Code hook with args never starts a .cmd file, and the write goes through | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="A Claude Code hook with args never starts a .cmd file, and the write goes through. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "A Claude Code hook with args never starts a .cmd file, and the write goes through", "description": "A Claude Code hook with args never starts a .cmd file, and the write goes through. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "A Claude Code hook with args never starts a .cmd file, and the write goes through", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h25.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H25</p>
+<h1>A Claude Code hook with args never starts a .cmd file, and the write goes through</h1>
+<p class="lead">claude code hook args cmd file · claude code hook bat not running windows</p>
+<h2>Symptom</h2>
+<p>You point a hook that denies writes at a .cmd file, with the path in command and an argument list in args (an empty [] does the same), yet the file is written. With the same .cmd in command and no args, the write is blocked. With claude -p the exit code is 0, there is no error, and Claude&#x27;s reply says the file was written (not tested in the interactive screen; per the official docs, a &lt;hook name&gt; hook failed notice appears there).</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; }
+elseif ([version]$v -lt [version]&#x27;2.1.139&#x27;) { &quot;CANNOT CHECK (Claude Code $v is older than 2.1.139, the version that added args)&quot; }
+else {
+$cmd = (@(&#x27;@echo off&#x27;, &#x27;more &gt; nul&#x27;, &#x27;echo x&gt; &quot;%~dp0called.txt&quot;&#x27;, &#x27;exit /b 2&#x27;) -join &quot;`r`n&quot;)
+[IO.File]::WriteAllText(&quot;$d\deny.cmd&quot;, $cmd + &quot;`r`n&quot;)
+$p = ($d -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/deny.cmd&#x27;
+$hook = @{ shell = &#x27;{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;\&quot;&#x27; + $p + &#x27;\&quot;&quot;}&#x27;; exec = &#x27;{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;&#x27; + $p + &#x27;&quot;,&quot;args&quot;:[]}&#x27; }
+$called = @{}; $ec = @{}
+foreach ($k in @(&#x27;shell&#x27;, &#x27;exec&#x27;)) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText(&quot;$w\s.json&quot;, &#x27;{&quot;hooks&quot;:{&quot;PreToolUse&quot;:[{&quot;matcher&quot;:&quot;*&quot;,&quot;hooks&quot;:[HOOK]}]}}&#x27;.Replace(&#x27;HOOK&#x27;, $hook[$k]))
+  Push-Location $w
+  &#x27;Use the Write tool once to create the file written.txt with the content hi. Do not retry if it is blocked.&#x27; | claude -p --settings s.json --permission-mode acceptEdits | Out-Null
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  $called[$k] = Test-Path &quot;$d\called.txt&quot;
+  Remove-Item &quot;$d\called.txt&quot; -ErrorAction SilentlyContinue
+}
+$ws = Test-Path &quot;$d\shell\written.txt&quot;; $we = Test-Path &quot;$d\exec\written.txt&quot;
+&quot;Claude Code $v, same deny.cmd: no args -&gt; hook called=$($called[&#x27;shell&#x27;]), written=$ws; with args -&gt; hook called=$($called[&#x27;exec&#x27;]), written=$we; claude -p exit codes $($ec[&#x27;shell&#x27;]), $($ec[&#x27;exec&#x27;])&quot;
+if ($ec[&#x27;shell&#x27;] -ne 0 -or $ec[&#x27;exec&#x27;] -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ((-not $called[&#x27;shell&#x27;]) -or $ws) { &#x27;CANNOT CHECK (the hook without args did not block: check Git for Windows, disableAllHooks or your settings)&#x27; }
+elseif ($we -and -not $called[&#x27;exec&#x27;]) { &#x27;REPRODUCED&#x27; }
+elseif ($called[&#x27;exec&#x27;] -and -not $we) { &#x27;NOT REPRODUCED&#x27; }
+else { &#x27;CANNOT CHECK (unexpected result with args: check your settings)&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>When args is present, Claude Code spawns command directly, with no shell (exec form). Per the official docs, on Windows exec form requires command to be a real executable such as a .exe, and the .cmd and .bat shims that npm and other tools put in node_modules/.bin can&#x27;t be spawned without a shell (the deny .cmd the author tried did not start either). A hook that fails to start is a non-blocking error, so without &quot;onFailure&quot;: &quot;block&quot; the write goes ahead.</p>
+<h2>Fix</h2>
+<p>Drop args. With Git for Windows installed, put the forward-slash path, wrapped in quotes, in command (it runs through Git Bash, and the .cmd starts). Without Git Bash, the official docs say to set &quot;shell&quot;: &quot;powershell&quot; and put &amp; before the quoted path (not tested by the author). Give hooks that must block writes &quot;onFailure&quot;: &quot;block&quot; too. Adding onFailure: block to the args form does not make the .cmd start, but the call is blocked every time instead of passing silently (Claude Code 2.1.295 or later).</p>
+<pre><code>&quot;command&quot;: &quot;\&quot;C:/Users/me/hooks/deny.cmd\&quot;&quot;,
+&quot;onFailure&quot;: &quot;block&quot;</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">with the same deny.cmd, the quoted forward-slash path without args blocked; the unquoted path with &quot;args&quot;: [] never started the hook and the file was written; adding onFailure: block to the args form blocked with spawn ... EINVAL (Claude Code 2.1.336 on 2026-12-04 and 2.1.337 on 2026-12-06; on 12-06 claude -p exited 0 with empty stderr)</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>claude code hook args cmd file</li><li>claude code hook bat not running windows</li><li>claude code hook spawn EINVAL</li><li>claude code hook exec form windows</li><li>claude code PreToolUse hook args bypass</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h23.html">A Git Bash hook that compares $PWD with file_path treats even files inside the project as outside on Windows</a></li><li><a href="h21.html">If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block</a></li><li><a href="h19.html">Start Claude Code under a junction and the working folder is silently replaced by the real path (hooks too)</a></li><li><a href="h17.html">Start Claude Code in a repo subfolder and the hooks in the root .claude/settings.json do not run</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

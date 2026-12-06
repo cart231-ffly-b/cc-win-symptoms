@@ -27,7 +27,7 @@
 <h2>症状</h2>
 <p>書き込みを拒否するフックを入れてあるのに、ファイルが書かれた。画面にも結果の JSON にもエラーや警告は出ない。フックの答えが時間制限より遅れたときだけ起きる。</p>
 <h2>30秒で確かめる</h2>
-<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 [IO.File]::WriteAllText(&quot;$d\slow-deny.ps1&quot;, &#x27;[IO.File]::WriteAllText(&#x27;&#x27;MARK&#x27;&#x27;, &#x27;&#x27;x&#x27;&#x27;); Start-Sleep -Seconds 15; [Console]::Error.WriteLine(&quot;denied&quot;); exit 2&#x27;.Replace(&#x27;MARK&#x27;, &quot;$d\called.txt&quot;))
 $hook = &#x27;powershell -NoProfile -ExecutionPolicy Bypass -File \&quot;&#x27; + ($d -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/slow-deny.ps1\&quot;&#x27;
@@ -53,7 +53,7 @@ if (-not $c) { &#x27;CANNOT CHECK (the hook was never called: check disableAllHo
 <h2>こんな言葉で探した人へ</h2>
 <ul class="tags"><li>Claude Code フック 効かない</li><li>PreToolUse フック タイムアウト</li><li>Claude Code hook 素通り</li><li>onFailure block</li></ul>
 <h2>関連</h2>
-<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="https://zenn.dev/kamijo_aoto/articles/claude-code-hook-timeout-passes">フックの時間切れと -Command の検証記事（Zenn）</a></li></ul>
 <h2>ほかの症状</h2>
 <ul><li><a href="h02.html">PowerShell のフックを -Command で呼ぶと、Claude Code の拒否が素通りする</a></li><li><a href="h03.html">Claude Code のフックが1つも動かない（disableAllHooks が残っている）</a></li><li><a href="h04.html">Python で書いた Claude Code の拒否フックが、日本語のフォルダでだけ書き込みを通す</a></li><li><a href="h05.html">Claude Code のフックのパスを \ で書くと、フックが起動せず書き込みが通る（終了コード 127）</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>

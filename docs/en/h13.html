@@ -27,7 +27,7 @@
 <h2>Symptom</h2>
 <p>A script that reads the structured answer (structured_output) from claude -p --json-schema gets nothing when --agent is added. Exit code 0, subtype success, is_error false, no error.</p>
 <h2>Check it in 30 seconds</h2>
-<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude once, so it takes about a minute.</p>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 New-Item -ItemType Directory -Force &quot;$d\.claude\agents&quot; | Out-Null
 [IO.File]::WriteAllText(&quot;$d\.claude\agents\ro.md&quot;, &quot;---`nname: ro`ndescription: read-only test agent`ntools: Read`n---`nYou answer questions briefly.`n&quot;)

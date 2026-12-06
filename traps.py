@@ -1260,6 +1260,56 @@ if (-not $found[0]) { 'CANNOT CHECK (even **/SKILL.md found nothing: check that 
 })
 
 TRAPS.append({
+    "id": "h25",
+    "claude": True,
+    "check": HEAD + r"""$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' }
+elseif ([version]$v -lt [version]'2.1.139') { "CANNOT CHECK (Claude Code $v is older than 2.1.139, the version that added args)" }
+else {
+$cmd = (@('@echo off', 'more > nul', 'echo x> "%~dp0called.txt"', 'exit /b 2') -join "`r`n")
+[IO.File]::WriteAllText("$d\deny.cmd", $cmd + "`r`n")
+$p = ($d -replace '\\', '/') + '/deny.cmd'
+$hook = @{ shell = '{"type":"command","command":"\"' + $p + '\""}'; exec = '{"type":"command","command":"' + $p + '","args":[]}' }
+$called = @{}; $ec = @{}
+foreach ($k in @('shell', 'exec')) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText("$w\s.json", '{"hooks":{"PreToolUse":[{"matcher":"*","hooks":[HOOK]}]}}'.Replace('HOOK', $hook[$k]))
+  Push-Location $w
+  'Use the Write tool once to create the file written.txt with the content hi. Do not retry if it is blocked.' | claude -p --settings s.json --permission-mode acceptEdits | Out-Null
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  $called[$k] = Test-Path "$d\called.txt"
+  Remove-Item "$d\called.txt" -ErrorAction SilentlyContinue
+}
+$ws = Test-Path "$d\shell\written.txt"; $we = Test-Path "$d\exec\written.txt"
+"Claude Code $v, same deny.cmd: no args -> hook called=$($called['shell']), written=$ws; with args -> hook called=$($called['exec']), written=$we; claude -p exit codes $($ec['shell']), $($ec['exec'])"
+if ($ec['shell'] -ne 0 -or $ec['exec'] -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif ((-not $called['shell']) -or $ws) { 'CANNOT CHECK (the hook without args did not block: check Git for Windows, disableAllHooks or your settings)' }
+elseif ($we -and -not $called['exec']) { 'REPRODUCED' }
+elseif ($called['exec'] -and -not $we) { 'NOT REPRODUCED' }
+else { 'CANNOT CHECK (unexpected result with args: check your settings)' }
+}""",
+    "ja": {
+        "title": "Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る",
+        "search": ["Claude Code フック args .cmd", "Claude Code フック .bat 起動しない", "spawn EINVAL Claude Code フック", "Claude Code フック exec form Windows", "PreToolUse フック 素通り args"],
+        "symptom": "書き込みを拒否する .cmd のフックを、command に .cmd のパス、args に引数の配列（空の [] でも同じ）を書く形で入れたのに、ファイルが書かれた。同じ .cmd を args なしで command に書くと、書き込みは止まる。claude -p では終了コードが 0 で、エラーも出ず、Claude の返事も「書けた」という内容だった（対話の画面では試していない。公式の説明書によると、対話の画面には <フック名> hook failed という知らせが出る）。",
+        "why": "args があると、Claude Code はシェルを通さずに command を直接起動する（exec form）。公式の説明書によると、Windows ではこの形の command は .exe などの本物の実行ファイルでなければならず、npm などが node_modules/.bin に置く .cmd・.bat はシェル無しでは起動できない（作者が試した拒否用の .cmd も起動しなかった）。起動に失敗したフックは、処理を止めないエラー（non-blocking error）として扱われるので、\"onFailure\": \"block\" が無ければ書き込みはそのまま進む。",
+        "fix": "args を外す。Git for Windows が入った PC では、/ 区切りのパスを \" で囲んで command に書く（Git Bash を通す形。.cmd も起動する）。Git Bash が無い PC では、公式の説明書によると \"shell\": \"powershell\" にして、\" で囲んだパスの前に & を付ける（作者は試していない）。書き込みを止めるフックには \"onFailure\": \"block\" も付ける。args の形のまま onFailure: block を足しても .cmd は起動しないが、素通りはせず、毎回止まる（Claude Code 2.1.295 以降）。",
+        "fixcode": "\"command\": \"\\\"C:/Users/me/hooks/deny.cmd\\\"\",\n\"onFailure\": \"block\"",
+        "result": "同じ deny.cmd で、args なし（/ 区切りを \" で囲む形）は止まった。command に囲みの無いパスを書いて \"args\": [] を付けると、フックは起動せずに書き込まれた。args の形に onFailure: block を足すと、spawn ... EINVAL で起動できず、止まった（2026-12-04 に Claude Code 2.1.336、2026-12-06 に 2.1.337 で確認。12-06 の claude -p は終了コード 0 で、標準エラーも空だった）",
+    },
+    "en": {
+        "title": "A Claude Code hook with args never starts a .cmd file, and the write goes through",
+        "search": ["claude code hook args cmd file", "claude code hook bat not running windows", "claude code hook spawn EINVAL", "claude code hook exec form windows", "claude code PreToolUse hook args bypass"],
+        "symptom": "You point a hook that denies writes at a .cmd file, with the path in command and an argument list in args (an empty [] does the same), yet the file is written. With the same .cmd in command and no args, the write is blocked. With claude -p the exit code is 0, there is no error, and Claude's reply says the file was written (not tested in the interactive screen; per the official docs, a <hook name> hook failed notice appears there).",
+        "why": "When args is present, Claude Code spawns command directly, with no shell (exec form). Per the official docs, on Windows exec form requires command to be a real executable such as a .exe, and the .cmd and .bat shims that npm and other tools put in node_modules/.bin can't be spawned without a shell (the deny .cmd the author tried did not start either). A hook that fails to start is a non-blocking error, so without \"onFailure\": \"block\" the write goes ahead.",
+        "fix": "Drop args. With Git for Windows installed, put the forward-slash path, wrapped in quotes, in command (it runs through Git Bash, and the .cmd starts). Without Git Bash, the official docs say to set \"shell\": \"powershell\" and put & before the quoted path (not tested by the author). Give hooks that must block writes \"onFailure\": \"block\" too. Adding onFailure: block to the args form does not make the .cmd start, but the call is blocked every time instead of passing silently (Claude Code 2.1.295 or later).",
+        "fixcode": "\"command\": \"\\\"C:/Users/me/hooks/deny.cmd\\\"\",\n\"onFailure\": \"block\"",
+        "result": "with the same deny.cmd, the quoted forward-slash path without args blocked; the unquoted path with \"args\": [] never started the hook and the file was written; adding onFailure: block to the args form blocked with spawn ... EINVAL (Claude Code 2.1.336 on 2026-12-04 and 2.1.337 on 2026-12-06; on 12-06 claude -p exited 0 with empty stderr)",
+    },
+})
+
+TRAPS.append({
     "id": "c01",
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\hex.py", 'import sys; print(sys.stdin.buffer.read().strip().hex())')
 $s = 'Zo' + [char]0xE9 + ' ' + [char]0x65E5 + [char]0x672C

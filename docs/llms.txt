@@ -1,6 +1,6 @@
 # When Claude Code breaks silently on Windows
 
-> Checks which of 40 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
+> Checks which of 41 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
 
 `irm https://cart231-ffly-b.github.io/cc-win-symptoms/doctor.ps1 | iex`
 
@@ -15,6 +15,7 @@
 - [Start Claude Code under a junction and the working folder is silently replaced by the real path (hooks too)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h19.html)
 - [If a hook's .ps1 file is missing, writes go through even with onFailure: block](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html)
 - [A Git Bash hook that compares $PWD with file_path treats even files inside the project as outside on Windows](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h23.html)
+- [A Claude Code hook with args never starts a .cmd file, and the write goes through](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html)
 
 ## Claude Code tools and CLAUDE.md
 

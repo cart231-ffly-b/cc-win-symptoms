@@ -27,7 +27,7 @@
 <h2>症状</h2>
 <p>app.settings.json や credentials.json が消えて、APPSET~1.JSO や CREDEN~1.JSO という名前のファイルができている。中身は Claude が書いたとおり。ツールはふつうに成功と返していて、名前が変わったことは言っていない。</p>
 <h2>30秒で確かめる</h2>
-<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を1回呼ぶので、1分ほどかかります。</p>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 Set-Content -LiteralPath &quot;$d\app.settings.json&quot; -Value old
 $short = (cmd /c dir /x &quot;$d&quot; | Select-String &#x27;app\.settings\.json&#x27; | ForEach-Object { ($_.Line -split &#x27;\s+&#x27;) | Where-Object { $_ -match &#x27;~[0-9]&#x27; } } | Select-Object -First 1)
@@ -57,7 +57,7 @@ if ((Split-Path $p -Leaf) -match &#x27;~[0-9]+&#x27;) { [Console]::Error.WriteLi
 <h2>こんな言葉で探した人へ</h2>
 <ul class="tags"><li>Claude Code ファイル名 変わる</li><li>Claude Code 8.3 短い名前</li><li>ENV~1 ファイル</li><li>Claude Code Write ファイル 消えた</li><li>bypassPermissions Windows</li></ul>
 <h2>関連</h2>
-<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="https://zenn.dev/kamijo_aoto/articles/windows-claude-code-83-shortname">8.3 の短い名前で書かせる検証記事（Zenn）</a></li></ul>
 <h2>ほかの症状</h2>
 <ul><li><a href="h07.html">Claude Code で裏の Bash を TaskStop で止めても、&amp; やパイプで動かしたプロセスが残る</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li><li><a href="h08.html">claude -w -p が終わったあとも、git の worktree のロックが残って消せない</a></li><li><a href="h09.html">Claude Code の Bash ツールで、$$( を含むコマンドが「削除の安全確認」で止まる</a> <span class="gone-tag">（作者の PC では 2.1.336 で再現せず）</span></li><li><a href="h10.html">Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>

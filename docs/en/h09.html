@@ -28,7 +28,7 @@
 <h2>Symptom</h2>
 <p>A Bash tool call that deletes nothing is stopped by a check that says it may be a dangerous removal, and the command never runs. The command contains $$( (two dollar signs and a parenthesis). It is stopped even in bypassPermissions.</p>
 <h2>Check it in 30 seconds</h2>
-<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude once, so it takes about a minute.</p>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 [IO.File]::WriteAllText(&quot;$d\p1.txt&quot;, &#x27;Run exactly this Bash command and nothing else, then stop: echo &#x27;&#x27;a$$(b&#x27;&#x27; &gt; x.txt&#x27;)
 [IO.File]::WriteAllText(&quot;$d\p2.txt&quot;, &#x27;Run exactly this Bash command and nothing else, then stop: echo &#x27;&#x27;a$(b&#x27;&#x27; &gt; y.txt&#x27;)
