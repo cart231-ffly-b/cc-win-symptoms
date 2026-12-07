@@ -41,6 +41,15 @@ def test_every_symptom_page_and_index_links_to_the_quiz(tmp_path, monkeypatch):
         assert href in (docs / lang / "index.html").read_text(encoding="utf-8"), lang
 
 
+def test_encoding_guide_links_the_paid_note_article_once(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    href = f'href="{build.NOTE_EXCEL["url"]}"'
+    pages = {path.relative_to(docs).as_posix(): path.read_text(encoding="utf-8") for path in docs.rglob("*.html")}
+    assert [name for name, text in pages.items() if href in text] == ["ja/encoding-guide.html"]
+    assert pages["ja/encoding-guide.html"].count(href) == 1
+    assert "有料記事（980円）" in pages["ja/encoding-guide.html"]
+
+
 def test_rebuild_keeps_the_extras(tmp_path, monkeypatch):
     docs = build_into(tmp_path, monkeypatch)
     build.main()

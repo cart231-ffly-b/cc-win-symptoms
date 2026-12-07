@@ -41,6 +41,12 @@ INDEXNOW_KEY = "5e01d4778f176e4b4d7c7fbda4d1fbcd"
 TRAPS_REPO = "https://github.com/cart231-ffly-b/claude-code-windows-traps"
 ZENN_AUTHOR = "https://zenn.dev/kamijo_aoto"
 SLIDE_KATA = "https://cart231-ffly-b.github.io/slide-kata/"
+# The paid note article linked from the Japanese encoding guide (title and price read from note's API on 2026-12-07).
+NOTE_EXCEL = {
+    "url": "https://note.com/sodateru_ai/n/n13e4d6561e79",
+    "title": "Claude Code に Excel の集計を同じ文でたのんだら、合計が7,440円ちがった。本物を守る「箱」と、答えつき練習セット",
+    "price": "980円",
+}
 _Z = (  # Japanese pages link to the Zenn article that covers the same symptom (checked against each article on 2026-12-06)
     ("claude-code-hook-timeout-passes", "フックの時間切れと -Command の検証記事（Zenn）", ("h01", "h02")),
     ("claude-code-hook-japanese-path", "日本語フォルダと拒否フックの検証記事（Zenn）", ("h04",)),
@@ -575,7 +581,11 @@ def encoding_guide():
             + guide_table(("見た目", "症状ページ", "原因と直し方"), rows)
             + '<h2>文字コードの設定とファイル形式</h2>\n'
             + guide_table(("設定・形式", "役割と使い方"), roles)
-            + f'<p>{book_link()} · {anchor(*JA_REPO)}</p>\n')
+            + f'<p>{book_link()} · {anchor(*JA_REPO)}</p>\n'
+            + '<h2>関連する有料記事（note）</h2>\n'
+            + f'<p>Claude Code に Excel の集計を同じ文でたのんでも、合計が回ごとに分かれた記録（作り物のデータで試した物）と、'
+              f'本物のファイルを守る「箱」、答えつきの練習セットを、'
+              f'note の有料記事（{e(NOTE_EXCEL["price"])}）にまとめています。{anchor(NOTE_EXCEL["title"], NOTE_EXCEL["url"])}</p>\n')
 
 
 def guide(filename, content):
