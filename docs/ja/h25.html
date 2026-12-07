@@ -74,6 +74,7 @@ else { &#x27;CANNOT CHECK (unexpected result with args: check your settings)&#x2
 <ul class="tags"><li>Claude Code フック args .cmd</li><li>Claude Code フック .bat 起動しない</li><li>spawn EINVAL Claude Code フック</li><li>Claude Code フック exec form Windows</li><li>PreToolUse フック 素通り args</li></ul>
 <h2>関連</h2>
 <ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="https://zenn.dev/kamijo_aoto/articles/claude-code-hook-windows-path-127">args の形と .cmd を試した節がある、フックのパスの検証記事（Zenn）</a></li></ul>
+<div class="kit airbag"><p>Airbag は、作者が売っている有料の Claude Code 用フックです（Windows 向け）。インストーラーは、シェルを通さずに python.exe を直接呼ぶ設定（command に python.exe、args にフックのスクリプト）と、&quot;onFailure&quot;: &quot;block&quot; を書き込みます。ホームフォルダやプロジェクトの中身を消す命令と、main への強制 push は、動く前に止めます。空になりうる変数を使った削除や、commit していない変更があるときの git reset --hard など、ほかの一部の危ない命令は、先に確認を求めます。</p><p><a href="../airbag/index.html?lang=ja">10個の命令への答えの記録を見る</a> · <a href="https://payhip.com/b/gmRG9">Airbag（Payhip、有料）</a></p></div>
 <h2>ほかの症状</h2>
 <ul><li><a href="h23.html">Git Bash のフックで $PWD と file_path を比べると、Windows ではプロジェクトの中まで「外」になる</a></li><li><a href="h21.html">フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る</a></li><li><a href="h19.html">ジャンクションの下で Claude Code を起動すると、作業フォルダが本当のパスに置き換わる（フックにも）</a></li><li><a href="h17.html">リポジトリのサブフォルダで Claude Code を起動すると、ルートの .claude/settings.json のフックが効かない</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>

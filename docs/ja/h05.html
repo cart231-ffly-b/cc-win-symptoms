@@ -63,6 +63,7 @@ if ((-not $c) -or $wf) { &#x27;CANNOT CHECK (the quoted forward-slash hook did n
 <ul class="tags"><li>Claude Code フック 動かない パス</li><li>Claude Code hook 127</li><li>PreToolUse command not found</li><li>Claude Code フック バックスラッシュ</li><li>フック 空白 パス 動かない</li></ul>
 <h2>関連</h2>
 <ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="https://zenn.dev/kamijo_aoto/articles/claude-code-hook-windows-path-127">Windows のパスとフックの検証記事（Zenn）</a></li></ul>
+<div class="kit airbag"><p>Airbag は、作者が売っている有料の Claude Code 用フックです（Windows 向け）。インストーラーは、シェルを通さずに python.exe を直接呼ぶ設定（command に python.exe、args にフックのスクリプト）と、&quot;onFailure&quot;: &quot;block&quot; を書き込みます。ホームフォルダやプロジェクトの中身を消す命令と、main への強制 push は、動く前に止めます。空になりうる変数を使った削除や、commit していない変更があるときの git reset --hard など、ほかの一部の危ない命令は、先に確認を求めます。</p><p><a href="../airbag/index.html?lang=ja">10個の命令への答えの記録を見る</a> · <a href="https://payhip.com/b/gmRG9">Airbag（Payhip、有料）</a></p></div>
 <h2>ほかの症状</h2>
 <ul><li><a href="h04.html">Python で書いた Claude Code の拒否フックが、日本語のフォルダでだけ書き込みを通す</a></li><li><a href="h03.html">Claude Code のフックが1つも動かない（disableAllHooks が残っている）</a></li><li><a href="h02.html">PowerShell のフックを -Command で呼ぶと、Claude Code の拒否が素通りする</a></li><li><a href="h01.html">Claude Code の PreToolUse フックが、タイムアウト（時間切れ）になると書き込みを止めずに通す</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>

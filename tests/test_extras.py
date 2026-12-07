@@ -50,6 +50,24 @@ def test_encoding_guide_links_the_paid_note_article_once(tmp_path, monkeypatch):
     assert "有料記事（980円）" in pages["ja/encoding-guide.html"]
 
 
+def test_airbag_line_only_on_chosen_pages_and_kit_kept(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    store = f'href="{build.AIRBAG_URL}"'
+    ids = {tr["id"] for tr in build.TRAPS}
+    assert set(build.AIRBAG_PAGES) <= ids
+    for lang in ("ja", "en"):
+        demo = f'href="../airbag/index.html?lang={lang}"'
+        for trap_id in ids:
+            page = (docs / lang / f"{trap_id}.html").read_text(encoding="utf-8")
+            chosen = trap_id in build.AIRBAG_PAGES
+            assert page.count(store) == (1 if chosen else 0), (lang, trap_id)
+            assert page.count(demo) == (1 if chosen else 0), (lang, trap_id)
+            if chosen:
+                assert ("有料" if lang == "ja" else "paid") in page.split('class="kit airbag"', 1)[1].split("</div>", 1)[0]
+            if lang == "en":
+                assert 'href="https://payhip.com/b/bRnDJ"' in page, trap_id  # the cc-win-kit line stays
+
+
 def test_rebuild_keeps_the_extras(tmp_path, monkeypatch):
     docs = build_into(tmp_path, monkeypatch)
     build.main()

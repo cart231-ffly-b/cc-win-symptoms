@@ -30,6 +30,8 @@ GALLERY = ROOT / "gallery"
 # Their files are copied as they are; only their config.js is written here, from BASE, BOOK and AIRBAG_URL.
 EXTRAS = ROOT / "extras"
 EXTRA_PAGES = ("quiz/index.html", "airbag/index.html")
+# Pages that get the Airbag line: a guard hook that lets the call through or never starts.
+AIRBAG_PAGES = ("h01", "h02", "h05", "h21", "h25")
 AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: the quiz and the demo show "coming soon".
 # Assumed GitHub Pages address; change here if the repository lives elsewhere.
 BASE = "https://cart231-ffly-b.github.io/cc-win-symptoms/"
@@ -411,6 +413,26 @@ def quiz_link(lang, prefix="../"):
     return anchor(T[lang]["quiz"], f"{prefix}quiz/index.html?lang={lang}")
 
 
+def airbag_box(trap_id, lang):
+    if trap_id not in AIRBAG_PAGES:
+        return ""
+    if lang == "ja":
+        text = ("Airbag は、作者が売っている有料の Claude Code 用フックです（Windows 向け）。"
+                "インストーラーは、シェルを通さずに python.exe を直接呼ぶ設定（command に python.exe、args にフックのスクリプト）と、"
+                '"onFailure": "block" を書き込みます。ホームフォルダやプロジェクトの中身を消す命令と、main への強制 push は、動く前に止めます。'
+                "空になりうる変数を使った削除や、commit していない変更があるときの git reset --hard など、ほかの一部の危ない命令は、先に確認を求めます。")
+        links = [("10個の命令への答えの記録を見る", "../airbag/index.html?lang=ja"), ("Airbag（Payhip、有料）", AIRBAG_URL)]
+    else:
+        text = ("Airbag is a paid Claude Code hook for Windows, sold by the author of this site. "
+                "Its installer registers python.exe directly, with no shell in between (python.exe in command, the hook script in args), "
+                'and adds "onFailure": "block". It blocks deletes of your home folder or the project\'s contents and force pushes to main '
+                "before they run, and asks you first about some other risky commands, such as a delete through a variable that may be empty "
+                "or git reset --hard when there are uncommitted changes.")
+        links = [("See its recorded answers for 10 Windows commands", "../airbag/index.html?lang=en"), ("Airbag on Payhip (paid)", AIRBAG_URL)]
+    links = [link for link in links if link[1]]
+    return f'<div class="kit airbag"><p>{e(text)}</p><p>' + " · ".join(anchor(*link) for link in links) + "</p></div>\n"
+
+
 def doctor_link(lang):
     label = "doctor.ps1 の診断コマンドを表示" if lang == "ja" else "See the doctor.ps1 command"
     return anchor(label, "index.html#doctor")
@@ -468,6 +490,7 @@ def page(tr, lang):
     out.append(f'<h2>{e(t["related"])}</h2>\n<ul><li>{doctor_link(lang)}</li>'
                + "".join(f'<li>{anchor(*link)}</li>' for link in rel) + "</ul>\n")
     out.append(kit_box(lang))
+    out.append(airbag_box(tr["id"], lang))
     out.append(f'<h2>{e(t["more"])}</h2>\n<ul>' + "".join(
         f'<li>{trap_link(o, lang)}</li>' for o in related_traps(tr["id"])) + "</ul>\n"
         + f'<p>{anchor(t["index"], "index.html")}</p>\n')
