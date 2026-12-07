@@ -113,11 +113,15 @@ def test_sitemap_includes_guides_and_existing_scoreboard(tmp_path, monkeypatch, 
     assert {"ja/hooks-guide.html", "ja/encoding-guide.html"} <= paths
     for path in scoreboard_paths:
         assert (path in paths) == scoreboard_exists
+    assert set(build.EXTRA_PAGES) <= paths
     site_date = build.source_last_modified("traps.py", "build.py")
     scoreboard_date = build.source_last_modified("docs/scoreboard/latest.json")
+    extras_date = build.source_last_modified("extras")
     for path, lastmod in dates.items():
         assert lastmod and date.fromisoformat(lastmod).isoformat() == lastmod, path
-        assert lastmod == (scoreboard_date if path in scoreboard_paths else site_date), path
+        want = (scoreboard_date if path in scoreboard_paths
+                else extras_date if path in build.EXTRA_PAGES else site_date)
+        assert lastmod == want, path
 
 
 def test_generated_html_description_lengths():
@@ -145,11 +149,15 @@ def test_generated_html_description_lengths():
 def test_tracked_files_use_example_windows_usernames():
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).split(b"\0")
     user_path = re.compile(rb"""C:[/\\]Users[/\\]([^/\\<>"'\x60\r\n]+)""", re.IGNORECASE)
+    # A sentence may go on right after the path ("... C:/Users/you). If it is ..."): the name ends at the first
+    # space or closing bracket, and closing punctuation is not part of it.
+    def example(match):
+        name = re.match(r"[^\s)）]*", match.decode("utf-8", "replace"))[0]
+        return name.lower().rstrip(".,;:。、") in ("me", "you")
+
     violations = []
     for name in filter(None, tracked):
         path = ROOT / os.fsdecode(name)
-        if path.is_file() and any(
-            match.lower() not in (b"me", b"you") for match in user_path.findall(path.read_bytes())
-        ):
+        if path.is_file() and not all(example(match) for match in user_path.findall(path.read_bytes())):
             violations.append(path.relative_to(ROOT))
     assert not violations

@@ -5,7 +5,7 @@ import pathlib
 import re
 import sys
 
-from build import GUIDES
+from build import EXTRA_PAGES, GUIDES
 from traps import TRAPS
 
 DOCS = pathlib.Path(__file__).resolve().parent / "docs"
@@ -15,7 +15,7 @@ NOT_PAGES = re.compile(r"^(google[0-9a-f]+|privacy)\.html$")
 pages = sorted(p for p in DOCS.rglob("*.html") if not NOT_PAGES.match(p.relative_to(DOCS).as_posix()))
 scoreboard_pages = {DOCS / "scoreboard" / name for name in ("index.html", "ja.html")}
 scoreboard_exists = (DOCS / "scoreboard").is_dir()
-want = 1 + 2 * (1 + len(TRAPS)) + len(GUIDES) + (len(scoreboard_pages) if scoreboard_exists else 0)
+want = 1 + 2 * (1 + len(TRAPS)) + len(GUIDES) + len(EXTRA_PAGES) + (len(scoreboard_pages) if scoreboard_exists else 0)
 if len(pages) != want:
     problems.append(f"expected {want} pages, found {len(pages)}")
 
@@ -30,6 +30,7 @@ for p in pages:
         if href.startswith(("http://", "https://", "#", "mailto:")):
             continue
         path, _, fragment = href.partition("#")
+        path = path.split("?", 1)[0]  # ?lang=ja picks the quiz language; the file is the same
         target = (p.parent / path).resolve()
         if not scoreboard_exists and target in scoreboard_pages:
             continue  # A fresh checkout can precede the first weekly run.

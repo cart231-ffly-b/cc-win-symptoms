@@ -47,6 +47,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1 -SkipClaude  # c
 
 `traps.py` を直して `python build.py`。`docs/` と `checks/` は生成物なので手で直さない（ただし GitHub Pages が `docs/` を配るので、生成後の `docs/` はコミットする）。確かめるコードは ASCII だけ（build.py が止める）。
 
+- `/quiz/`（7問のクイズ）と `/airbag/`（Airbag の見本ページ）は `extras/quiz`・`extras/airbag` を build.py がそのまま写す。元は別のリポジトリ cc-win-quiz・airbag-demo で、直すときはそちらで直して試験を通し、ここへ写す。
+- 2つの `config.js` は build.py が `BASE`・`BOOK`・`AIRBAG_URL`（Payhip の売り場）から作るので、`extras/` には置かない。
+
 ## 公開（本人）
 
 リポジトリのルートで実行: `powershell -NoProfile -ExecutionPolicy Bypass -File .\publish.ps1`

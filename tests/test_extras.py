@@ -1,0 +1,48 @@
+"""The quiz (extras/quiz) and the Airbag demo (extras/airbag) are published with the site and linked from it."""
+import json
+import re
+
+import build
+
+
+def build_into(tmp_path, monkeypatch):
+    docs = tmp_path / "docs"
+    monkeypatch.setattr(build, "DOCS", docs)
+    monkeypatch.setattr(build, "CHECKS", tmp_path / "checks")
+    monkeypatch.setattr(build, "GALLERY", tmp_path / "gallery")
+    build.main()
+    return docs
+
+
+def config(path):
+    return json.loads(re.search(r"= (\{.*\});", path.read_text(encoding="utf-8"), re.S)[1])
+
+
+def test_extras_are_copied_and_configured(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    for name in ("quiz", "airbag"):
+        sources = sorted(p.name for p in (build.EXTRAS / name).iterdir())
+        assert "config.js" not in sources  # written by build.py only
+        for source in sources:
+            assert (docs / name / source).read_bytes() == (build.EXTRAS / name / source).read_bytes(), source
+    quiz = config(docs / "quiz" / "config.js")
+    assert quiz == {"siteUrl": build.BASE + "quiz/", "airbagUrl": build.AIRBAG_URL, "demoUrl": build.BASE + "airbag/",
+                    "symptomsBase": build.BASE, "bookUrl": build.BOOK["url"]}
+    assert config(docs / "airbag" / "config.js") == {"airbagUrl": build.AIRBAG_URL, "quizUrl": build.BASE + "quiz/"}
+
+
+def test_every_symptom_page_and_index_links_to_the_quiz(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    for lang, query in (("ja", "?lang=ja"), ("en", "?lang=en")):
+        href = f'href="../quiz/index.html{query}"'
+        for tr in build.TRAPS:
+            page = (docs / lang / f"{tr['id']}.html").read_text(encoding="utf-8")
+            assert href in re.search(r'<div class="next-steps">(.*?)</div>', page, re.S)[1], (lang, tr["id"])
+        assert href in (docs / lang / "index.html").read_text(encoding="utf-8"), lang
+
+
+def test_rebuild_keeps_the_extras(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    build.main()
+    for path in build.EXTRA_PAGES:
+        assert (docs / path).is_file(), path

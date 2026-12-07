@@ -25,6 +25,12 @@ ROOT = pathlib.Path(__file__).resolve().parent
 DOCS = ROOT / "docs"
 CHECKS = ROOT / "checks"
 GALLERY = ROOT / "gallery"
+# Pages made in their own projects and published on this site, so the symptom pages, the quiz and the
+# Airbag demo link to each other: extras/quiz is cc-win-quiz, extras/airbag is airbag-demo.
+# Their files are copied as they are; only their config.js is written here, from BASE, BOOK and AIRBAG_URL.
+EXTRAS = ROOT / "extras"
+EXTRA_PAGES = ("quiz/index.html", "airbag/index.html")
+AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: the quiz and the demo show "coming soon".
 # Assumed GitHub Pages address; change here if the repository lives elsewhere.
 BASE = "https://cart231-ffly-b.github.io/cc-win-symptoms/"
 DOCTOR_COMMAND = f"irm {BASE}doctor.ps1 | iex"
@@ -154,6 +160,8 @@ T = {
         "doctor_local": "データはアップロードしません。管理者権限は不要です。書き込み先は専用の一時フォルダだけで、実行後に削除します。",
         "doctor_skips": "通信が必要な Claude のチェックは省きます。時間のかかるローカルチェックを含めるには、先に $env:CCDOCTOR_ALL='1' を実行します。",
         "scoreboard": "Windows の症状を確認した週次結果",
+        "quiz": "クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）",
+        "quiz_step": "フックがその命令を止めるか、7問で当てて確かめる。",
         "index": "一覧へ",
         "hooks": "Claude Code のフック",
         "tools": "Claude Code のツール・CLAUDE.md",
@@ -190,6 +198,8 @@ T = {
         "doctor_local": "It uploads no data and needs no administrator rights. It writes only to its own temporary folder and removes that folder when it finishes.",
         "doctor_skips": "Checks that need Claude require a network connection and are skipped. To include the slow local check, first run $env:CCDOCTOR_ALL='1'.",
         "scoreboard": "Weekly Windows survival scoreboard",
+        "quiz": "Quiz: Will Claude Code block this? (7 questions, every answer tested on the author's PC)",
+        "quiz_step": "Guess whether a hook blocks the command, in 7 questions.",
         "index": "All symptoms",
         "hooks": "Claude Code hooks",
         "tools": "Claude Code tools and CLAUDE.md",
@@ -391,6 +401,10 @@ def kit_box(lang):
     return f'<div class="kit"><p>{e(T[lang]["kit"])}</p><p>{anchor(*link)}</p></div>\n'
 
 
+def quiz_link(lang, prefix="../"):
+    return anchor(T[lang]["quiz"], f"{prefix}quiz/index.html?lang={lang}")
+
+
 def doctor_link(lang):
     label = "doctor.ps1 の診断コマンドを表示" if lang == "ja" else "See the doctor.ps1 command"
     return anchor(label, "index.html#doctor")
@@ -400,9 +414,11 @@ def fix_steps(lang):
     if lang == "ja":
         return ('<div class="next-steps">\n'
                 f'<p>この PC でほかの症状も起きるか調べる。{doctor_link(lang)}</p>\n'
+                f'<p>{e(T[lang]["quiz_step"])}{quiz_link(lang)}</p>\n'
                 f'<p>{e(BOOK["note"])}{book_link()}</p>\n</div>\n')
     return ('<div class="next-steps">\n'
             f'<p>Check which other symptoms occur on this PC. {doctor_link(lang)}</p>\n'
+            f'<p>{e(T[lang]["quiz_step"])} {quiz_link(lang)}</p>\n'
             f'<p>Get the tools to prevent these traps. {anchor(*LINKS[lang]["kit"])}</p>\n</div>\n')
 
 
@@ -484,7 +500,8 @@ def index(lang):
     out.append(f'<h2 id="doctor">{e(t["doctor"])}</h2>\n<p>{e(t["doctor_intro"])}</p>\n'
                f'<pre><code>{e(DOCTOR_COMMAND)}</code></pre>\n<p>{e(t["doctor_local"])}</p>\n'
                f'<p>{e(t["doctor_skips"])}</p>\n'
-               f'<p><a href="../scoreboard/{scoreboard_page}">{e(t["scoreboard"])}</a></p>\n')
+               f'<p><a href="../scoreboard/{scoreboard_page}">{e(t["scoreboard"])}</a></p>\n'
+               f'<p>{quiz_link(lang)}</p>\n')
     if lang == "ja":
         out.append(f'<p>{e(BOOK["note"])}{book_link()}</p>\n')
         out.append('<ul>' + "".join(f'<li>{anchor(title, filename)}</li>' for filename, (title, _) in GUIDES.items())
@@ -682,6 +699,15 @@ def source_last_modified(*paths):
     return result or datetime.date.today().isoformat()
 
 
+def extra_configs():
+    quiz = {"siteUrl": f"{BASE}quiz/", "airbagUrl": AIRBAG_URL, "demoUrl": f"{BASE}airbag/",
+            "symptomsBase": BASE, "bookUrl": BOOK["url"]}
+    demo = {"airbagUrl": AIRBAG_URL, "quizUrl": f"{BASE}quiz/"}
+    note = "// Written by build.py in cc-win-symptoms. Change the values there, not here.\n"
+    return {"quiz": note + "window.QUIZ_CONFIG = " + json.dumps(quiz, indent=2) + ";\n",
+            "airbag": note + "window.DEMO_CONFIG = " + json.dumps(demo, indent=2) + ";\n"}
+
+
 def main():
     if DOCS.exists():
         for child in DOCS.iterdir():
@@ -707,6 +733,9 @@ def main():
     (DOCS / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY, encoding="utf-8", newline="")
     shutil.copyfile(ROOT / "assets" / "og.png", DOCS / "og.png")
     (DOCS / "index.html").write_text(root_index(), encoding="utf-8")
+    for name, config in extra_configs().items():
+        shutil.copytree(EXTRAS / name, DOCS / name)
+        (DOCS / name / "config.js").write_text(config, encoding="utf-8", newline="\n")
     site_lastmod = source_last_modified("traps.py", "build.py")
     urls = [(BASE, site_lastmod)]
     for lang in ("ja", "en"):
@@ -718,6 +747,8 @@ def main():
     for filename, content in (("hooks-guide.html", hooks_guide()), ("encoding-guide.html", encoding_guide())):
         (DOCS / "ja" / filename).write_text(guide(filename, content), encoding="utf-8")
         urls.append((f"{BASE}ja/{filename}", site_lastmod))
+    extras_lastmod = source_last_modified("extras")
+    urls.extend((BASE + path, extras_lastmod) for path in EXTRA_PAGES)
     scoreboard_paths = [path for path in ("scoreboard/index.html", "scoreboard/ja.html") if (DOCS / path).is_file()]
     if scoreboard_paths:
         scoreboard_lastmod = source_last_modified("docs/scoreboard/latest.json")
