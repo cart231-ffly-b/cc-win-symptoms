@@ -845,10 +845,10 @@ Write long scripts and heredocs to a file with the Write tool, then run them wit
 - Write anything over a few thousand characters to a file with the Write tool and run bash <file>
 
 h21
-If a hook's .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337)
+If a hook's .ps1 file is missing, writes go through even with onFailure: block
 
 Symptom
-A hook that blocks writes, called as powershell.exe -File <script> with onFailure: block, stops blocking after the script is moved or renamed. No error. On the author's PC this happened up to Claude Code 2.1.337; on 2.1.339 the same setup blocked (2026-12-08).
+A hook that blocks writes, called as powershell.exe -File <script> with onFailure: block, stops blocking after the script is moved or renamed. No error.
 
 Why it happens
 When the .ps1 passed to -File does not exist, Windows PowerShell 5.1 exits with 0xFFFD0000 (-196608). Up to 2.1.337, Claude Code treated that as success, so onFailure: block did not apply (official issue #100891, still open on 2026-12-08). A missing executable, a timeout or exit 1 do block, per the issue. On 2.1.339 the same hook showed status 1 (a failure) in the debug log and blocked. powershell.exe still exits with -196608, and we found no line about this in the 2.1.339 changelog.

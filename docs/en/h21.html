@@ -3,29 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337) | When Claude Code breaks silently on Windows</title>
-<meta name="description" content="If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337). Includes a check and a fix.">
+<title>If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block. Not reproduced in 2.1.339 (author&#x27;s PC). Includes a check and a fix.">
 <link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html">
 <link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html">
 <link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html">
 <link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html">
 <meta property="og:type" content="article">
-<meta property="og:title" content="If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337) | When Claude Code breaks silently on Windows">
-<meta property="og:description" content="If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337). Includes a check and a fix.">
+<meta property="og:title" content="If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block. Not reproduced in 2.1.339 (author&#x27;s PC). Includes a check and a fix.">
 <meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html">
 <meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "If a hook's .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337)", "description": "If a hook's .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337). Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "If a hook's .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337)", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "If a hook's .ps1 file is missing, writes go through even with onFailure: block", "description": "If a hook's .ps1 file is missing, writes go through even with onFailure: block. Not reproduced in 2.1.339 (author's PC). Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "If a hook's .ps1 file is missing, writes go through even with onFailure: block", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html"}]}]}</script>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
 <header><a href="index.html">All symptoms</a><a href="../ja/h21.html" hreflang="ja">日本語</a></header>
 <main>
 <p class="id">H21</p>
-<h1>If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337)</h1>
+<h1>If a hook&#x27;s .ps1 file is missing, writes go through even with onFailure: block</h1>
+<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.337 and did not reproduce in 2.1.339 (checked on 2026-12-08).</p>
 <p class="lead">onFailure block not blocking · claude code hook ps1 missing</p>
 <h2>Symptom</h2>
-<p>A hook that blocks writes, called as powershell.exe -File &lt;script&gt; with onFailure: block, stops blocking after the script is moved or renamed. No error. On the author&#x27;s PC this happened up to Claude Code 2.1.337; on 2.1.339 the same setup blocked (2026-12-08).</p>
+<p>A hook that blocks writes, called as powershell.exe -File &lt;script&gt; with onFailure: block, stops blocking after the script is moved or renamed. No error.</p>
 <h2>Check it in 30 seconds</h2>
 <p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null

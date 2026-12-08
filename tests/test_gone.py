@@ -40,8 +40,11 @@ def test_gone_marks_in_generated_site(tmp_path, monkeypatch):
     assert "（作者の PC では 2.1.336 で再現せず）" in (docs / "ja" / "index.html").read_text(encoding="utf-8")
 
     assert 'class="gone"' not in (docs / "ja" / "h13.html").read_text(encoding="utf-8")
-    assert (docs / "ja" / "index.html").read_text(encoding="utf-8").count('class="gone-tag"') == 4
-    assert (tmp_path / "checks" / "gone.txt").read_bytes() == b"h07\nh09\nh11\nh14\n"
+    assert (docs / "ja" / "index.html").read_text(encoding="utf-8").count('class="gone-tag"') == 5
+    assert (tmp_path / "checks" / "gone.txt").read_bytes() == b"h07\nh09\nh11\nh14\nh21\n"
+    # h21 (2026-12-08): one version checked, so the notice names it alone
+    h21_en = re.search(r'<p class="gone">([^<]+)</p>', (docs / "en" / "h21.html").read_text(encoding="utf-8"))[1]
+    assert "through Claude Code 2.1.337 and did not reproduce in 2.1.339 (checked on 2026-12-08)" in h21_en
 
 
 def test_build_with_no_gone_traps(tmp_path, monkeypatch):

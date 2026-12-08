@@ -3,29 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで） | Windows で Claude Code が黙って壊れるとき</title>
-<meta name="description" content="フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで）。確認コードと直し方を掲載。">
+<title>フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る。作者の PC では 2.1.339 で再現せず。確認コードと直し方を掲載。">
 <link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html">
 <link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html">
 <link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html">
 <link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html">
 <meta property="og:type" content="article">
-<meta property="og:title" content="フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで） | Windows で Claude Code が黙って壊れるとき">
-<meta property="og:description" content="フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで）。確認コードと直し方を掲載。">
+<meta property="og:title" content="フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る。作者の PC では 2.1.339 で再現せず。確認コードと直し方を掲載。">
 <meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html">
 <meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで）", "description": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで）。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで）", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る", "description": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る。作者の PC では 2.1.339 で再現せず。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h21.html"}]}]}</script>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
 <header><a href="index.html">一覧へ</a><a href="../en/h21.html" hreflang="en">English</a></header>
 <main>
 <p class="id">H21</p>
-<h1>フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで）</h1>
+<h1>フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る</h1>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.337 までは再現し、2.1.339 では再現しませんでした（2026-12-08 に確認）。</p>
 <p class="lead">onFailure block 効かない · Claude Code フック ps1 見つからない</p>
 <h2>症状</h2>
-<p>Claude Code 2.1.337 までは、書き込みを止めるフックを powershell.exe -File &lt;スクリプト&gt; で呼び、onFailure: block も付けていても、スクリプトを移したあとから書き込みが止まらなかった。エラーも出なかった。2.1.339 では、同じ設定で止まった（作者の PC、2026-12-08）。</p>
+<p>書き込みを止めるフックを powershell.exe -File &lt;スクリプト&gt; で呼び、onFailure: block も付けていたのに、スクリプトを移したあとから書き込みが止まらない。エラーも出ない。</p>
 <h2>30秒で確かめる</h2>
 <p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null

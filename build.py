@@ -301,7 +301,21 @@ def symptom_description(tr, lang):
             tail += "Windows PowerShell にコードを貼り付けて実行すると、同じ症状が自分の PC で起きるか確認できます。"
         else:
             tail = tail.rstrip(".") + " you can try on Windows using PowerShell."
+    note = gone_note(tr, lang)
+    # a page marked gone says so in search results and link cards, but only where it fits: never cut a sentence for it
+    if note:
+        title = d["title"] if d["title"].endswith(("。", ".", "!", "?")) else d["title"] + ("。" if lang == "ja" else ".")
+        for head in (symptom, title):
+            if len(head + note + tail) <= limit:
+                return head + note + tail
     return symptom + tail
+
+
+def gone_note(tr, lang):
+    if "gone" not in tr:
+        return ""
+    checked = tr["gone"]["checked"]
+    return f"作者の PC では {checked} で再現せず。" if lang == "ja" else f" Not reproduced in {checked} (author's PC)."
 
 
 def anchor(label, url):
