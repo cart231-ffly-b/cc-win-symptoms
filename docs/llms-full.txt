@@ -845,13 +845,13 @@ Write long scripts and heredocs to a file with the Write tool, then run them wit
 - Write anything over a few thousand characters to a file with the Write tool and run bash <file>
 
 h21
-If a hook's .ps1 file is missing, writes go through even with onFailure: block
+If a hook's .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337)
 
 Symptom
-A hook that blocks writes, called as powershell.exe -File <script> with onFailure: block, stops blocking after the script is moved or renamed. No error.
+A hook that blocks writes, called as powershell.exe -File <script> with onFailure: block, stops blocking after the script is moved or renamed. No error. On the author's PC this happened up to Claude Code 2.1.337; on 2.1.339 the same setup blocked (2026-12-08).
 
 Why it happens
-When the .ps1 passed to -File does not exist, Windows PowerShell 5.1 exits with 0xFFFD0000 (-196608). Claude Code treats that as success, so onFailure: block does not apply (official issue #100891). A missing executable, a timeout or exit 1 do block, per the issue.
+When the .ps1 passed to -File does not exist, Windows PowerShell 5.1 exits with 0xFFFD0000 (-196608). Up to 2.1.337, Claude Code treated that as success, so onFailure: block did not apply (official issue #100891, still open on 2026-12-08). A missing executable, a timeout or exit 1 do block, per the issue. On 2.1.339 the same hook showed status 1 (a failure) in the debug log and blocked. powershell.exe still exits with -196608, and we found no line about this in the 2.1.339 changelog.
 
 Check it in 30 seconds
 $d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
@@ -887,7 +887,7 @@ $w = Test-Path "$d\out.txt"
 if ($w) { 'REPRODUCED' } else { 'NOT REPRODUCED' }
 
 Fix
-Check inside the hook command that the script exists and exit 1 if not. End with exit $LASTEXITCODE so a deny (exit 2) from the script still comes back as 2.
+Check inside the hook command that the script exists and exit 1 if not. End with exit $LASTEXITCODE so a deny (exit 2) from the script still comes back as 2. On 2.1.339 the plain hook blocked without this wrapper. To block on older versions too, keep the wrapper (on 2.1.339 it also blocked when the script was missing).
 "command": "powershell.exe",
 "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", "$s = 'C:/hooks/guard.ps1'; if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { exit 1 }; $global:LASTEXITCODE = 0; & $s; if (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }; exit $LASTEXITCODE"],
 "onFailure": "block"

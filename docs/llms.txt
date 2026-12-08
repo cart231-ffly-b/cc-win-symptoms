@@ -13,7 +13,7 @@
 - [A Claude Code hook path written with backslashes never starts, and the write goes through (exit code 127)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h05.html)
 - [Start Claude Code in a repo subfolder and the hooks in the root .claude/settings.json do not run](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h17.html)
 - [Start Claude Code under a junction and the working folder is silently replaced by the real path (hooks too)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h19.html)
-- [If a hook's .ps1 file is missing, writes go through even with onFailure: block](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html)
+- [If a hook's .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h21.html)
 - [A Git Bash hook that compares $PWD with file_path treats even files inside the project as outside on Windows](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h23.html)
 - [A Claude Code hook with args never starts a .cmd file, and the write goes through](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h25.html)
 

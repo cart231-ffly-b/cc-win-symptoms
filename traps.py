@@ -1039,22 +1039,22 @@ $w = Test-Path "$d\out.txt"
 "exit code of powershell -File <missing .ps1>: $code; out.txt written despite onFailure block: $w"
 if ($w) """ + YES,
     "ja": {
-        "title": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る",
+        "title": "フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る（Claude Code 2.1.337 まで）",
         "search": ["onFailure block 効かない", "Claude Code フック ps1 見つからない", "0xFFFD0000", "-196608 PowerShell", "Claude Code hook onFailure block powershell -File"],
-        "symptom": "書き込みを止めるフックを powershell.exe -File <スクリプト> で呼び、onFailure: block も付けていたのに、スクリプトを移したあとから書き込みが止まらない。エラーも出ない。",
-        "why": "-File に渡した .ps1 が無いと、Windows PowerShell 5.1 は終了コード 0xFFFD0000（-196608）で終わる。Claude Code はこれを成功として扱い、onFailure: block が効かない（公式 issue #100891）。実行ファイルが無い・時間切れ・exit 1 なら止まる（issue による）。",
-        "fix": "フックのコマンドの中でスクリプトがあるかを確かめ、無ければ exit 1 で終わらせる。最後に exit $LASTEXITCODE を書けば、スクリプトの exit 2 もそのまま返る。",
+        "symptom": "Claude Code 2.1.337 までは、書き込みを止めるフックを powershell.exe -File <スクリプト> で呼び、onFailure: block も付けていても、スクリプトを移したあとから書き込みが止まらなかった。エラーも出なかった。2.1.339 では、同じ設定で止まった（作者の PC、2026-12-08）。",
+        "why": "-File に渡した .ps1 が無いと、Windows PowerShell 5.1 は終了コード 0xFFFD0000（-196608）で終わる。2.1.337 までの Claude Code はこれを成功として扱い、onFailure: block が効かなかった（公式 issue #100891。2026-12-08 の時点で open）。実行ファイルが無い・時間切れ・exit 1 なら止まる（issue による）。2.1.339 では、同じフックがデバッグの記録で status 1（失敗）になり、止まった。powershell.exe の終了コードは今も -196608 で、2.1.339 の変更履歴に、これに当たる行は見当たらない。",
+        "fix": "フックのコマンドの中でスクリプトがあるかを確かめ、無ければ exit 1 で終わらせる。最後に exit $LASTEXITCODE を書けば、スクリプトの exit 2 もそのまま返る。2.1.339 では、この形にしなくても止まった。古い版でも止めたいなら、この形にしておく（2.1.339 でも、スクリプトが無いときに止まった）。",
         "fixcode": "\"command\": \"powershell.exe\",\n\"args\": [\"-NoProfile\", \"-ExecutionPolicy\", \"Bypass\", \"-Command\", \"$s = 'C:/hooks/guard.ps1'; if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { exit 1 }; $global:LASTEXITCODE = 0; & $s; if (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }; exit $LASTEXITCODE\"],\n\"onFailure\": \"block\"",
-        "result": "-File の .ps1 を置かずに Write させると、out.txt ができ、デバッグの記録は success だった。直接流した終了コードは -196608。上の形にすると、無い・exit 2・構文の誤り・throw の4通りで止まり、exit 0 は通った（2026-11-25、Claude Code 2.1.330、Windows PowerShell 5.1）",
+        "result": "-File の .ps1 を置かずに Write させると、out.txt ができ、デバッグの記録は success だった。直接流した終了コードは -196608。上の形にすると、無い・exit 2・構文の誤り・throw の4通りで止まり、exit 0 は通った（2026-11-25、Claude Code 2.1.330、Windows PowerShell 5.1）。Claude Code 2.1.337（2026-12-05）の再点検でも out.txt ができた。Claude Code 2.1.339（2026-12-08）では、同じ設定で out.txt はできず、デバッグの記録は status 1 と blocking だった。直接流した終了コードは -196608 のまま。onFailure を外すと out.txt ができた。上の形も、スクリプトが無いときに止まった",
     },
     "en": {
-        "title": "If a hook's .ps1 file is missing, writes go through even with onFailure: block",
+        "title": "If a hook's .ps1 file is missing, writes go through even with onFailure: block (up to Claude Code 2.1.337)",
         "search": ["onFailure block not blocking", "claude code hook ps1 missing", "0xFFFD0000", "-196608 powershell", "claude code hook onFailure block powershell -File"],
-        "symptom": "A hook that blocks writes, called as powershell.exe -File <script> with onFailure: block, stops blocking after the script is moved or renamed. No error.",
-        "why": "When the .ps1 passed to -File does not exist, Windows PowerShell 5.1 exits with 0xFFFD0000 (-196608). Claude Code treats that as success, so onFailure: block does not apply (official issue #100891). A missing executable, a timeout or exit 1 do block, per the issue.",
-        "fix": "Check inside the hook command that the script exists and exit 1 if not. End with exit $LASTEXITCODE so a deny (exit 2) from the script still comes back as 2.",
+        "symptom": "A hook that blocks writes, called as powershell.exe -File <script> with onFailure: block, stops blocking after the script is moved or renamed. No error. On the author's PC this happened up to Claude Code 2.1.337; on 2.1.339 the same setup blocked (2026-12-08).",
+        "why": "When the .ps1 passed to -File does not exist, Windows PowerShell 5.1 exits with 0xFFFD0000 (-196608). Up to 2.1.337, Claude Code treated that as success, so onFailure: block did not apply (official issue #100891, still open on 2026-12-08). A missing executable, a timeout or exit 1 do block, per the issue. On 2.1.339 the same hook showed status 1 (a failure) in the debug log and blocked. powershell.exe still exits with -196608, and we found no line about this in the 2.1.339 changelog.",
+        "fix": "Check inside the hook command that the script exists and exit 1 if not. End with exit $LASTEXITCODE so a deny (exit 2) from the script still comes back as 2. On 2.1.339 the plain hook blocked without this wrapper. To block on older versions too, keep the wrapper (on 2.1.339 it also blocked when the script was missing).",
         "fixcode": "\"command\": \"powershell.exe\",\n\"args\": [\"-NoProfile\", \"-ExecutionPolicy\", \"Bypass\", \"-Command\", \"$s = 'C:/hooks/guard.ps1'; if (-not (Test-Path -LiteralPath $s -PathType Leaf)) { exit 1 }; $global:LASTEXITCODE = 0; & $s; if (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }; exit $LASTEXITCODE\"],\n\"onFailure\": \"block\"",
-        "result": "with the -File script left out, the Write went through (out.txt created) and the debug log said success; the same command run directly exited -196608; with the wrapper above, a missing script, exit 2, a syntax error and a throw all blocked, and exit 0 let the write through (2026-11-25, Claude Code 2.1.330, Windows PowerShell 5.1)",
+        "result": "with the -File script left out, the Write went through (out.txt created) and the debug log said success; the same command run directly exited -196608; with the wrapper above, a missing script, exit 2, a syntax error and a throw all blocked, and exit 0 let the write through (2026-11-25, Claude Code 2.1.330, Windows PowerShell 5.1); re-checked on Claude Code 2.1.337 (2026-12-05): out.txt still created; on Claude Code 2.1.339 (2026-12-08) the same setup did not create out.txt and the debug log showed status 1 and blocking; the same command run directly still exited -196608; without onFailure, out.txt was created; the wrapper above also blocked with the script missing",
     },
 })
 
