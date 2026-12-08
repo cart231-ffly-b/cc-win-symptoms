@@ -23,7 +23,7 @@
 <main>
 <p class="id">H14</p>
 <h1>Windows の Claude Code の Bash ツールは、7,400 文字ほどを超えるコマンドを動かさない（エラーは「引用符が閉じていない」）</h1>
-<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.333 までは再現し、2.1.334〜2.1.336 では再現しませんでした（2026-12-05 に確認）。</p>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.333 までは再現し、2.1.334〜2.1.339 では再現しませんでした（2026-12-08 に確認。2.1.338 は確かめていません）。</p>
 <p class="lead">unexpected EOF while looking for matching · Claude Code Bash 長いコマンド 動かない</p>
 <h2>症状</h2>
 <p>Claude Code が長いヒアドキュメントやスクリプトを Bash ツールで流すと、何も動かず unexpected EOF while looking for matching という引用符のエラーが返る。コマンドに引用符の間違いは無い。単引用符ばかりの中身なら、1,500 文字ほどのコマンドでも起きる。</p>

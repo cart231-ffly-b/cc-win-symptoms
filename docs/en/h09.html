@@ -23,7 +23,7 @@
 <main>
 <p class="id">H09</p>
 <h1>A Claude Code Bash command containing $$( is stopped by the dangerous-removal check</h1>
-<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.334 and did not reproduce in 2.1.335–2.1.336 (checked on 2026-12-05).</p>
+<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.334 and did not reproduce in 2.1.335–2.1.339 (checked on 2026-12-08; 2.1.338 not checked).</p>
 <p class="lead">claude code can&#x27;t rule out a dangerous removal · claude code bash blocked rm check</p>
 <h2>Symptom</h2>
 <p>A Bash tool call that deletes nothing is stopped by a check that says it may be a dangerous removal, and the command never runs. The command contains $$( (two dollar signs and a parenthesis). It is stopped even in bypassPermissions.</p>
@@ -60,7 +60,7 @@ echo &quot;a\$\$(b&quot;</code></pre>
 <ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
 <div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
 <h2>Other symptoms</h2>
-<ul><li><a href="h08.html">After claude -w -p exits, the git worktree stays locked and cannot be removed</a></li><li><a href="h10.html">On Windows, Claude Code&#x27;s Bash tool turns \\ (two backslashes) into one</a></li><li><a href="h07.html">Stopping a background Bash task in Claude Code with TaskStop leaves the processes started with &amp; or a pipe running</a> <span class="gone-tag">(did not reproduce in 2.1.336 on the author's PC)</span></li><li><a href="h11.html">On Windows, a cd into %TEMP% in Claude Code&#x27;s Bash tool is undone on the next call</a> <span class="gone-tag">(did not reproduce in 2.1.336 on the author's PC)</span></li></ul>
+<ul><li><a href="h08.html">After claude -w -p exits, the git worktree stays locked and cannot be removed</a></li><li><a href="h10.html">On Windows, Claude Code&#x27;s Bash tool turns \\ (two backslashes) into one</a></li><li><a href="h07.html">Stopping a background Bash task in Claude Code with TaskStop leaves the processes started with &amp; or a pipe running</a> <span class="gone-tag">(did not reproduce in 2.1.339 on the author's PC)</span></li><li><a href="h11.html">On Windows, a cd into %TEMP% in Claude Code&#x27;s Bash tool is undone on the next call</a> <span class="gone-tag">(did not reproduce in 2.1.339 on the author's PC)</span></li></ul>
 <p><a href="index.html">All symptoms</a></p>
 </main>
 <footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>

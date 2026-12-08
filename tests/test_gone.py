@@ -28,23 +28,30 @@ def test_gone_marks_in_generated_site(tmp_path, monkeypatch):
         assert page.count('class="gone"') == 1
         assert "2.1.333" in mark[1]
         assert "2.1.334" in mark[1]
-        assert "2.1.336" in mark[1]
+        assert "2.1.339" in mark[1]
 
     # the notice names only the versions actually checked: no "from" or "earlier versions" claims
     h07 = re.search(r'<p class="gone">([^<]+)</p>', (docs / "ja" / "h07.html").read_text(encoding="utf-8"))[1]
-    assert "2.1.335 までは再現し、2.1.336 では再現しませんでした" in h07 and "〜" not in h07
+    assert "2.1.335 までは再現し、2.1.336〜2.1.339 では再現しませんでした" in h07
     h11_en = re.search(r'<p class="gone">([^<]+)</p>', (docs / "en" / "h11.html").read_text(encoding="utf-8"))[1]
-    assert "through Claude Code 2.1.333" in h11_en and "in 2.1.334–2.1.336" in h11_en
+    assert "through Claude Code 2.1.333" in h11_en and "in 2.1.334–2.1.339" in h11_en
     for word in ("Earlier versions", "from Claude Code", "それより前"):
         assert word not in h11_en + h07
-    assert "（作者の PC では 2.1.336 で再現せず）" in (docs / "ja" / "index.html").read_text(encoding="utf-8")
+    assert "（作者の PC では 2.1.339 で再現せず）" in (docs / "ja" / "index.html").read_text(encoding="utf-8")
+    assert "2.1.336" not in (docs / "ja" / "index.html").read_text(encoding="utf-8")
+
+    # 2026-12-08: the daily check ran 2.1.336, 2.1.337 and 2.1.339 but never 2.1.338, which the span would cover
+    assert "（2026-12-08 に確認。2.1.338 は確かめていません）。" in h07
+    assert "(checked on 2026-12-08; 2.1.338 not checked)." in h11_en
+    for page_id in ("h07", "h09", "h11", "h14"):
+        assert build.TRAPS_BY_ID[page_id]["gone"]["unchecked"] == ["2.1.338"], page_id
 
     assert 'class="gone"' not in (docs / "ja" / "h13.html").read_text(encoding="utf-8")
     assert (docs / "ja" / "index.html").read_text(encoding="utf-8").count('class="gone-tag"') == 5
     assert (tmp_path / "checks" / "gone.txt").read_bytes() == b"h07\nh09\nh11\nh14\nh21\n"
     # h21 (2026-12-08): one version checked, so the notice names it alone
     h21_en = re.search(r'<p class="gone">([^<]+)</p>', (docs / "en" / "h21.html").read_text(encoding="utf-8"))[1]
-    assert "through Claude Code 2.1.337 and did not reproduce in 2.1.339 (checked on 2026-12-08)" in h21_en
+    assert "through Claude Code 2.1.337 and did not reproduce in 2.1.339 (checked on 2026-12-08)." in h21_en
 
 
 def test_build_with_no_gone_traps(tmp_path, monkeypatch):

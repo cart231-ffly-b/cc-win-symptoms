@@ -153,8 +153,9 @@ T = {
         "why": "なぜ起きるか",
         "fix": "直し方",
         "result": "作者の PC での結果",
-        "gone": "作者の PC では、この確かめ方で Claude Code {until} までは再現し、{span} では再現しませんでした（{date} に確認）。",
+        "gone": "作者の PC では、この確かめ方で Claude Code {until} までは再現し、{span} では再現しませんでした（{date} に確認{unchecked}）。",
         "gone_span": "{since}〜{checked}",
+        "gone_unchecked": "。{versions} は確かめていません",
         "gone_tag": "（作者の PC では {checked} で再現せず）",
         "search": "こんな言葉で探した人へ",
         "more": "ほかの症状",
@@ -191,8 +192,9 @@ T = {
         "why": "Why it happens",
         "fix": "Fix",
         "result": "On the author's machine",
-        "gone": "On the author's PC, this check reproduced through Claude Code {until} and did not reproduce in {span} (checked on {date}).",
+        "gone": "On the author's PC, this check reproduced through Claude Code {until} and did not reproduce in {span} (checked on {date}{unchecked}).",
         "gone_span": "{since}–{checked}",
+        "gone_unchecked": "; {versions} not checked",
         "gone_tag": "(did not reproduce in {checked} on the author's PC)",
         "search": "If you searched for",
         "more": "Other symptoms",
@@ -480,7 +482,10 @@ def page(tr, lang):
         gone = tr["gone"]
         span = e(gone["checked"]) if gone["since"] == gone["checked"] else t["gone_span"].format(
             since=e(gone["since"]), checked=e(gone["checked"]))
-        notice = t["gone"].format(until=e(gone["until"]), span=span, date=e(gone["date"]))
+        # a span covers every version between its ends: name the ones in it that were never run
+        skipped = gone.get("unchecked", [])
+        unchecked = t["gone_unchecked"].format(versions=e(", ".join(skipped))) if skipped else ""
+        notice = t["gone"].format(until=e(gone["until"]), span=span, date=e(gone["date"]), unchecked=unchecked)
         out.append(f'<p class="gone">{notice}</p>\n')
     out.append(f'<p class="lead">{e(" · ".join(d["search"][:2]))}</p>\n')
     out.append(f'<h2>{e(t["symptom"])}</h2>\n<p>{e(d["symptom"])}</p>\n')
