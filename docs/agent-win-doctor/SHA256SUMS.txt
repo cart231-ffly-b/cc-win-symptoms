@@ -1,0 +1,2 @@
+dd5ed356ec55ff22d8e5e4350f258efaae86e9d531158b7c84e1f5e6a26d25fe  agent-win-doctor-0.1.0.zip
+f5c969535ca817c0f6a958ba01f2f79f6366316433ccea00cae69512202f8d00  agent_win_doctor.py

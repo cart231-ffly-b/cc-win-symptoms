@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-win-doctor: check the Windows settings that switch off Claude Code and Codex CLI hooks</title>
+<meta name="description" content="Find the Windows settings that silently switch off your Claude Code and Codex CLI safety hooks, before they let a command through.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/agent-win-doctor/">
+<meta property="og:title" content="agent-win-doctor: check the Windows settings that switch off Claude Code and Codex CLI hooks">
+<meta property="og:description" content="Find the Windows settings that silently switch off your Claude Code and Codex CLI safety hooks, before they let a command through.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/agent-win-doctor/">
+<style>
+:root { --bg:#0e1116; --panel:#161b22; --line:#2b3442; --text:#e6edf3; --muted:#9aa7b4; --accent:#7cc4ff;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,Menlo,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif; }
+@media (prefers-color-scheme: light) {
+  :root { --bg:#f5f7fa; --panel:#ffffff; --line:#d5dce5; --text:#17202b; --muted:#5b6878; --accent:#0b62b0; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.65 var(--sans); }
+main { max-width:860px; margin:0 auto; padding:28px 20px 40px; }
+a { color:var(--accent); }
+h1 { font-size:2rem; margin:0 0 8px; }
+h2 { margin-top:2em; padding-top:.4em; border-top:1px solid var(--line); }
+code { font-family:var(--mono); font-size:.92em; background:var(--panel); padding:1px 4px; border-radius:4px; }
+pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; overflow-x:auto; }
+pre code { background:none; padding:0; font-size:.86rem; line-height:1.5; }
+.table { overflow-x:auto; }
+table { border-collapse:collapse; width:100%; font-size:.92rem; }
+th, td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+th { background:var(--panel); }
+.download { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:4px 18px 10px; margin:20px 0; }
+.download h2 { border:0; margin-top:.8em; padding:0; }
+.download li { margin-bottom:.6em; }
+.hash { display:block; overflow-wrap:anywhere; color:var(--muted); font-size:.82rem; }
+footer { max-width:860px; margin:0 auto; padding:16px 20px 40px; color:var(--muted); border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+<h1 id="agent-win-doctor">agent-win-doctor</h1>
+<p>Find the Windows settings that silently switch off your Claude Code and Codex CLI safety hooks, before they let a command through.</p>
+<p>On Windows, a hook that is meant to block can fail open without an error: a backslash in the path, <code>powershell -Command</code>, a missing <code>&quot;onFailure&quot;: &quot;block&quot;</code>, <code>&quot;args&quot;</code> pointing at a <code>.cmd</code>, or a BOM in Codex <code>hooks.json</code>. Each of these let a tool call through on the author&#x27;s PC. <code>agent-win-doctor</code> reads your settings and tells you which ones apply to you, with the fix and where the rule comes from.</p>
+<ul><li><strong>Static only.</strong> It reads settings files and the hook scripts they point to. It runs nothing from them.</li><li><strong>No network.</strong> Nothing is sent anywhere. A network path (<code>\\server\share\...</code>) in your settings is not even checked for existence, because on Windows that alone can contact the server (unless it lies inside the folder you asked it to check). (The tests fail if the tool opens a socket, starts a program, or touches such a path.)</li><li><strong>Secrets it recognizes stay hidden.</strong> A token in <code>.mcp.json</code> is reported by key name and length, never by value. Commands and URLs shown in the report have token-like values replaced with <code>&lt;hidden&gt;</code>.</li><li><strong>One file, standard library only.</strong> Python 3.11 or later.</li></ul>
+<section class="download" id="download"><h2>Download v0.1.0 (2026-12-09)</h2><ul><li><a href="agent-win-doctor-0.1.0.zip" download>agent-win-doctor-0.1.0.zip</a> (42 KB): the script with its tests, examples, README and license<span class="hash">SHA-256 dd5ed356ec55ff22d8e5e4350f258efaae86e9d531158b7c84e1f5e6a26d25fe</span></li><li><a href="agent_win_doctor.py">agent_win_doctor.py</a> (50 KB): the script alone<span class="hash">SHA-256 f5c969535ca817c0f6a958ba01f2f79f6366316433ccea00cae69512202f8d00</span></li></ul><p>To check a download in PowerShell, run <code>Get-FileHash .\agent-win-doctor-0.1.0.zip</code> (SHA-256 is the default) and compare. The hashes are also in <a href="SHA256SUMS.txt">SHA256SUMS.txt</a>.</p></section>
+<h2 id="quick-start-windows-powershell">Quick start (Windows PowerShell)</h2>
+<pre><code># Download the script alone
+Invoke-WebRequest https://cart231-ffly-b.github.io/cc-win-symptoms/agent-win-doctor/agent_win_doctor.py -OutFile agent_win_doctor.py
+
+# Check a project folder
+python agent_win_doctor.py C:\work\my-repo
+
+# Also check your user settings (~/.claude/settings.json, ~/.codex/config.toml, ~/.codex/hooks.json)
+python agent_win_doctor.py C:\work\my-repo --home
+
+# Or read the user settings from another folder
+python agent_win_doctor.py C:\work\my-repo --home-dir D:\backup\profile
+
+# JSON for scripts, and a non-zero exit code for CI
+python agent_win_doctor.py C:\work\my-repo --json
+python agent_win_doctor.py C:\work\my-repo --fail-on high</code></pre>
+<h2 id="what-it-reads">What it reads</h2>
+<div class="table"><table><thead><tr><th>File</th><th>Tool</th></tr></thead><tbody><tr><td><code>.claude/settings.json</code>, <code>.claude/settings.local.json</code></td><td>Claude Code (project, local)</td></tr><tr><td><code>.mcp.json</code></td><td>MCP servers for Claude Code</td></tr><tr><td><code>.codex/config.toml</code>, <code>.codex/hooks.json</code></td><td>Codex CLI</td></tr><tr><td>with <code>--home</code>: <code>~/.claude/settings.json</code>, <code>~/.codex/config.toml</code>, <code>~/.codex/hooks.json</code></td><td>user settings</td></tr><tr><td>scripts that a hook command points to</td><td>checks that they exist; reads <code>.ps1</code> and <code>.py</code> ones to see how they take stdin</td></tr></tbody></table></div>
+<p>It does not read <code>~/.claude.json</code> (it can hold account data) or any credentials file.</p>
+<h2 id="sample-output">Sample output</h2>
+<p>From <code>examples/risky-project</code> in the zip (trimmed):</p>
+<pre><code>Score: 0/100 (dangerous)   HIGH 9 | MEDIUM 13 | LOW 1 | INFO 1
+
+1. [HIGH] AWD101 Hook path with backslashes never starts, and the call goes through
+   File:  .claude/settings.json  &gt;  hooks.PreToolUse[0].hooks[0].command
+   Found: .claude\hooks\deny.cmd
+   Why:   On Windows, Claude Code runs hook commands in Git Bash when Git for Windows is installed.
+          Bash drops backslashes that are not inside quotes, so the path is wrong, the hook exits
+          127, and that failure does not block.
+   Fix:   Use forward slashes and wrap the path in quotes: &quot;command&quot;:
+          &quot;\&quot;C:/Users/me/hooks/deny.cmd\&quot;&quot;. Add &quot;onFailure&quot;: &quot;block&quot; too.
+   Proof: Reproduced on Claude Code 2.1.330 (2026-11-24) and again on 2.1.339 (2026-12-08).
+          https://cart231-ffly-b.github.io/cc-win-symptoms/en/h05.html
+
+8. [HIGH] AWD402 Codex hook is only a quoted path: PowerShell prints it and allows the call
+   File:  .codex/hooks.json  &gt;  hooks.PreToolUse[0].hooks[0].command
+   Found: &quot;.codex/hooks/deny.cmd&quot;
+   ...</code></pre>
+<p><code>examples/clean-project</code> with <code>--home-dir examples/clean-home</code> scores 100.</p>
+<h2 id="rules">Rules</h2>
+<p>Run <code>python agent_win_doctor.py --list-rules</code> for the current list.</p>
+<div class="table"><table><thead><tr><th>ID</th><th>Level</th><th>Tool</th><th>What it finds</th></tr></thead><tbody><tr><td>AWD101</td><td>HIGH</td><td>Claude Code</td><td>Hook path with unquoted backslashes (Git Bash drops them, exit 127, the call goes through)</td></tr><tr><td>AWD102</td><td>HIGH</td><td>Claude Code</td><td>PowerShell hook run through <code>-Command</code> (exit 2 arrives as 1)</td></tr><tr><td>AWD103</td><td>MEDIUM</td><td>Claude Code</td><td><code>PreToolUse</code> hook without <code>&quot;onFailure&quot;: &quot;block&quot;</code> (timeouts and crashes let calls through)</td></tr><tr><td>AWD104</td><td>HIGH</td><td>Claude Code</td><td>Hook with <code>&quot;args&quot;</code> pointing at a <code>.cmd</code>/<code>.bat</code> (never starts)</td></tr><tr><td>AWD105</td><td>HIGH</td><td>Claude Code</td><td><code>disableAllHooks: true</code></td></tr><tr><td>AWD106</td><td>MEDIUM</td><td>any</td><td>Hook points at a script that does not exist</td></tr><tr><td>AWD107</td><td>LOW</td><td>Claude Code</td><td><code>PreToolUse</code> hooks only in the project settings (skipped when started in a subfolder)</td></tr><tr><td>AWD108</td><td>HIGH</td><td>Claude Code</td><td><code>&quot;shell&quot;: &quot;powershell&quot;</code> hook that starts with a quoted path and no <code>&amp;</code></td></tr><tr><td>AWD109</td><td>MEDIUM</td><td>any</td><td>PowerShell hook reads stdin as text without <code>$ErrorActionPreference = &#x27;Stop&#x27;</code></td></tr><tr><td>AWD110</td><td>MEDIUM</td><td>any</td><td>Python hook reads stdin as text (cp932 on Japanese Windows)</td></tr><tr><td>AWD121</td><td>HIGH</td><td>any</td><td>Hook, status line or MCP server that downloads code and runs it (<code>curl | sh</code>, <code>iwr | iex</code>)</td></tr><tr><td>AWD122</td><td>MEDIUM</td><td>any</td><td>Hook or status line that runs a destructive command (<code>rm -rf</code>, <code>Remove-Item -Recurse</code>, <code>rd /s</code>)</td></tr><tr><td>AWD201</td><td>HIGH</td><td>Claude Code</td><td>Allow rule for the whole Bash or PowerShell tool</td></tr><tr><td>AWD202</td><td>HIGH</td><td>Claude Code</td><td>Allow rule for a destructive command (<code>rm</code>, <code>Remove-Item</code>, <code>git push --force</code>...)</td></tr><tr><td>AWD203</td><td>HIGH</td><td>Claude Code</td><td><code>defaultMode: bypassPermissions</code> in user settings (INFO in project settings, where it is ignored)</td></tr><tr><td>AWD204</td><td>MEDIUM</td><td>Claude Code</td><td><code>enableAllProjectMcpServers: true</code></td></tr><tr><td>AWD301</td><td>MEDIUM</td><td>MCP</td><td><code>npx</code>/<code>uvx</code> package without an exact version</td></tr><tr><td>AWD302</td><td>HIGH</td><td>any</td><td>Token or password written in plain text (MEDIUM in local and user files)</td></tr><tr><td>AWD303</td><td>MEDIUM</td><td>MCP</td><td>Remote MCP server over plain <code>http://</code> (not localhost)</td></tr><tr><td>AWD401</td><td>HIGH</td><td>Codex CLI</td><td><code>hooks.json</code> saved with a UTF-8 BOM (Codex skips every hook in it)</td></tr><tr><td>AWD402</td><td>HIGH</td><td>Codex CLI</td><td>Hook that is only a quoted path (PowerShell prints it and exits 0)</td></tr><tr><td>AWD403</td><td>HIGH</td><td>Codex CLI</td><td>Hook that starts with a quoted program path and no <code>&amp;</code> (syntax error)</td></tr><tr><td>AWD404</td><td>MEDIUM</td><td>Codex CLI</td><td>Hook that ends with <code>; exit $LASTEXITCODE</code> (exits 0 when the program never starts)</td></tr><tr><td>AWD405</td><td>MEDIUM</td><td>Codex CLI</td><td><code>PreToolUse</code> hook without <code>&quot;onFailure&quot;: &quot;block&quot;</code></td></tr><tr><td>AWD406</td><td>HIGH</td><td>Codex CLI</td><td><code>approval_policy = &quot;never&quot;</code> together with <code>sandbox_mode = &quot;danger-full-access&quot;</code></td></tr><tr><td>AWD001</td><td>LOW</td><td>any</td><td>A settings file that cannot be read or does not parse</td></tr><tr><td>AWD100</td><td>INFO</td><td>Claude Code</td><td>No <code>PreToolUse</code> hook at all</td></tr></tbody></table></div>
+<p><strong>Score:</strong> 100 minus 25 per HIGH, 10 per MEDIUM, 3 per LOW (INFO costs nothing). Each rule counts at most twice, and the score does not go below 0. 90+ good, 70-89 fair, 40-69 risky, below 40 dangerous.</p>
+<h2 id="where-the-rules-come-from">Where the rules come from</h2>
+<p>Most findings have a Proof line that says where the rule comes from. There are three kinds of source:</p>
+<ul><li><strong>Reproduced in Claude Code</strong> (AWD101 to AWD107, AWD110): the Proof line names the versions and dates, and links to a page with a PowerShell script you can run to see it on your own PC: <a href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/">https://cart231-ffly-b.github.io/cc-win-symptoms/en/</a>. They were run on a Japanese Windows 11 PC with Windows PowerShell 5.1 and Git for Windows.</li><li><strong>Measured in Codex CLI</strong> (AWD108, AWD109, AWD401 to AWD405): versions and dates, and a link to the write-up, which is in Japanese.</li><li><strong>Documentation or general practice</strong> (AWD100, AWD121, AWD122, AWD201 to AWD204, AWD301 to AWD303, AWD406, AWD001): a link to the Claude Code or Codex reference where one applies. AWD122 and AWD202 link to a quiz with the Recycle Bin tests. AWD121 and AWD301 to AWD303 are general security practice, and AWD001 only reports a file it could not read; these have no link and no Proof line.</li></ul>
+<h2 id="limits">Limits</h2>
+<ul><li>It cannot tell what your hook script decides. It checks how the hook is wired, not whether its rules are right.</li><li>Claude Code and Codex CLI change quickly. A problem that is fixed in a later version is still reported, with the versions it was seen on. After upgrading, test one call that your hook should block.</li><li><code>pwsh</code> (PowerShell 7) is not checked by AWD102. AWD108 rests on the PowerShell language and on Codex CLI measurements; it was not measured in Claude Code.</li><li>It checks the folder you give it, not its subfolders.</li><li>AWD302 looks for token shapes and secret-looking key names. It can miss a secret and can flag a non-secret.</li></ul>
+<h2 id="development">Development</h2>
+<pre><code>python -m pytest -q
+python tests/cases.py    # rewrites examples/ from tests/cases.py</code></pre>
+<p>The examples contain no real secrets. The secret tests build token-shaped strings at run time.</p>
+<p>Do not start Claude Code or Codex CLI inside <code>examples/risky-project</code>: its settings turn approvals off and run commands on purpose. Its package names have capital letters, which npm does not accept for new packages, so nobody can publish code under them, and its web addresses end in <code>.invalid</code>, which never resolves.</p>
+<h2 id="feedback">Feedback</h2>
+<p>If it flags something that is fine on your setup, or misses a setting that bit you, open an issue at <a href="https://github.com/cart231-ffly-b/cc-win-symptoms/issues">https://github.com/cart231-ffly-b/cc-win-symptoms/issues</a> with agent-win-doctor in the title and the settings snippet (remove secrets first).</p>
+<h2 id="related">Related</h2>
+<p>The author also sells <strong>Airbag</strong> (paid), a Claude Code hook for Windows that stops file deletions and git commands you can&#x27;t undo before they run: <a href="https://payhip.com/b/gmRG9">https://payhip.com/b/gmRG9</a>. The last line of the report mentions it; <code>--no-footer</code> turns that line off. Every fix this tool suggests works without it.</p>
+<h2 id="license">License</h2>
+<p>MIT. See <a href="LICENSE.txt">LICENSE</a>.</p>
+</main>
+<footer>Most Proof lines of the Claude Code hook rules link to <a href="../en/index.html">Claude Code symptoms
+on Windows</a>, pages with a PowerShell script to reproduce each one on your own PC.</footer>
+</body>
+</html>

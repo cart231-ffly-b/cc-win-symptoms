@@ -1,4 +1,5 @@
 """The quiz (extras/quiz) and the Airbag demo (extras/airbag) are published with the site and linked from it."""
+import hashlib
 import json
 import re
 
@@ -73,3 +74,18 @@ def test_rebuild_keeps_the_extras(tmp_path, monkeypatch):
     build.main()
     for path in build.EXTRA_PAGES:
         assert (docs / path).is_file(), path
+
+
+def test_agent_win_doctor_page_is_copied_and_linked_from_both_indexes(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    source = build.EXTRAS / "agent-win-doctor"
+    names = sorted(p.name for p in source.iterdir())
+    assert "index.html" in names and "SHA256SUMS.txt" in names and "config.js" not in names
+    for name in names:
+        assert (docs / "agent-win-doctor" / name).read_bytes() == (source / name).read_bytes(), name
+    for line in (source / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines():
+        sha, name = line.split("  ")
+        assert hashlib.sha256((source / name).read_bytes()).hexdigest() == sha, name
+        assert sha in (source / "index.html").read_text(encoding="utf-8"), name
+    for lang in ("ja", "en"):
+        assert 'href="../agent-win-doctor/index.html"' in (docs / lang / "index.html").read_text(encoding="utf-8"), lang

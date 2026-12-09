@@ -26,10 +26,12 @@ DOCS = ROOT / "docs"
 CHECKS = ROOT / "checks"
 GALLERY = ROOT / "gallery"
 # Pages made in their own projects and published on this site, so the symptom pages, the quiz and the
-# Airbag demo link to each other: extras/quiz is cc-win-quiz, extras/airbag is airbag-demo.
-# Their files are copied as they are; only their config.js is written here, from BASE, BOOK and AIRBAG_URL.
+# Airbag demo link to each other: extras/quiz is cc-win-quiz, extras/airbag is airbag-demo,
+# extras/agent-win-doctor is written by site/make.py in agent-win-doctor (page, zip, script, SHA256SUMS.txt).
+# Their files are copied as they are; only the config.js of quiz and airbag is written here, from BASE, BOOK
+# and AIRBAG_URL.
 EXTRAS = ROOT / "extras"
-EXTRA_PAGES = ("quiz/index.html", "airbag/index.html")
+EXTRA_PAGES = ("quiz/index.html", "airbag/index.html", "agent-win-doctor/index.html")
 # Pages that get the Airbag line: a guard hook that lets the call through or never starts.
 AIRBAG_PAGES = ("h01", "h02", "h05", "h21", "h25")
 AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: the quiz and the demo show "coming soon".
@@ -171,6 +173,7 @@ T = {
         "scoreboard": "Windows の症状を確認した週次結果",
         "quiz": "クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）",
         "quiz_step": "フックがその命令を止めるか、7問で当てて確かめる。",
+        "awd": "agent-win-doctor: Claude Code と Codex CLI のフックの設定を読み、黙って通る設定を探す無料の道具（Python、通信なし、説明は英語）",
         "index": "一覧へ",
         "hooks": "Claude Code のフック",
         "tools": "Claude Code のツール・CLAUDE.md",
@@ -210,6 +213,7 @@ T = {
         "scoreboard": "Weekly Windows survival scoreboard",
         "quiz": "Quiz: Will Claude Code block this? (7 questions, every answer tested on the author's PC)",
         "quiz_step": "Guess whether a hook blocks the command, in 7 questions.",
+        "awd": "agent-win-doctor: a free, offline check of your Claude Code and Codex CLI hook settings (Python)",
         "index": "All symptoms",
         "hooks": "Claude Code hooks",
         "tools": "Claude Code tools and CLAUDE.md",
@@ -549,7 +553,8 @@ def index(lang):
                f'<pre><code>{e(DOCTOR_COMMAND)}</code></pre>\n<p>{e(t["doctor_local"])}</p>\n'
                f'<p>{e(t["doctor_skips"])}</p>\n'
                f'<p><a href="../scoreboard/{scoreboard_page}">{e(t["scoreboard"])}</a></p>\n'
-               f'<p>{quiz_link(lang)}</p>\n')
+               f'<p>{quiz_link(lang)}</p>\n'
+               f'<p>{anchor(t["awd"], "../agent-win-doctor/index.html")}</p>\n')
     if lang == "ja":
         out.append(f'<p>{e(BOOK["note"])}{book_link()}</p>\n')
         out.append('<ul>' + "".join(f'<li>{anchor(title, filename)}</li>' for filename, (title, _) in GUIDES.items())
@@ -785,9 +790,11 @@ def main():
     (DOCS / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY, encoding="utf-8", newline="")
     shutil.copyfile(ROOT / "assets" / "og.png", DOCS / "og.png")
     (DOCS / "index.html").write_text(root_index(), encoding="utf-8")
-    for name, config in extra_configs().items():
-        shutil.copytree(EXTRAS / name, DOCS / name)
-        (DOCS / name / "config.js").write_text(config, encoding="utf-8", newline="\n")
+    configs = extra_configs()
+    for folder in sorted(path for path in EXTRAS.iterdir() if path.is_dir()):
+        shutil.copytree(folder, DOCS / folder.name)
+        if folder.name in configs:
+            (DOCS / folder.name / "config.js").write_text(configs[folder.name], encoding="utf-8", newline="\n")
     site_lastmod = source_last_modified("traps.py", "build.py")
     urls = [(BASE, site_lastmod)]
     for lang in ("ja", "en"):
