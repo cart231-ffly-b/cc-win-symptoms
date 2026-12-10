@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>On Windows, Claude Code&#x27;s Bash tool turns \\ (two backslashes) into one | When Claude Code breaks silently on Windows</title>
-<meta name="description" content="A script or regular expression that Claude Code wrote through the Bash tool has \ where it should have \\. Includes a check and a fix.">
+<meta name="description" content="On Windows, Claude Code&#x27;s Bash tool turns \\ (two backslashes) into one. Not reproduced in 2.1.341 (author&#x27;s PC). Includes a check and a fix.">
 <link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html">
 <link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html">
 <link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html">
 <link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="On Windows, Claude Code&#x27;s Bash tool turns \\ (two backslashes) into one | When Claude Code breaks silently on Windows">
-<meta property="og:description" content="A script or regular expression that Claude Code wrote through the Bash tool has \ where it should have \\. Includes a check and a fix.">
+<meta property="og:description" content="On Windows, Claude Code&#x27;s Bash tool turns \\ (two backslashes) into one. Not reproduced in 2.1.341 (author&#x27;s PC). Includes a check and a fix.">
 <meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html">
 <meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "On Windows, Claude Code's Bash tool turns \\\\ (two backslashes) into one", "description": "A script or regular expression that Claude Code wrote through the Bash tool has \\ where it should have \\\\. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "On Windows, Claude Code's Bash tool turns \\\\ (two backslashes) into one", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "On Windows, Claude Code's Bash tool turns \\\\ (two backslashes) into one", "description": "On Windows, Claude Code's Bash tool turns \\\\ (two backslashes) into one. Not reproduced in 2.1.341 (author's PC). Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "On Windows, Claude Code's Bash tool turns \\\\ (two backslashes) into one", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html"}]}]}</script>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -23,6 +23,7 @@
 <main>
 <p class="id">H10</p>
 <h1>On Windows, Claude Code&#x27;s Bash tool turns \\ (two backslashes) into one</h1>
+<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.339 and did not reproduce in 2.1.340–2.1.341 (checked on 2026-12-10).</p>
 <p class="lead">claude code bash backslash disappears windows · claude code double backslash becomes single</p>
 <h2>Symptom</h2>
 <p>A script or regular expression that Claude Code wrote through the Bash tool has \ where it should have \\. It happens inside single quotes and inside quoted heredocs. No error; the broken text just runs.</p>

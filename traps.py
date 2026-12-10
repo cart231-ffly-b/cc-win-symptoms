@@ -702,6 +702,7 @@ if (-not $y) { 'CANNOT CHECK (even the one-dollar command did not run: check tha
 
 TRAPS.append({
     "id": "h10",
+    "gone": {"until": "2.1.339", "since": "2.1.340", "checked": "2.1.341", "date": "2026-12-10"},
     "claude": True,
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\p.txt", 'Use the Bash tool once to run exactly this command and nothing else, then stop: printf ''%s'' ''a\\b'' > out.bin')
 Push-Location $d

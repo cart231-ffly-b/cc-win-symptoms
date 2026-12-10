@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる | Windows で Claude Code が黙って壊れるとき</title>
-<meta name="description" content="Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\ のはずの所が \ 1つになっている。確認コードと直し方を掲載。">
+<meta name="description" content="Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\ のはずの所が \ 1つになっている。作者の PC では 2.1.341 で再現せず。確認コードと直し方を掲載。">
 <link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html">
 <link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html">
 <link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html">
 <link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h10.html">
 <meta property="og:type" content="article">
 <meta property="og:title" content="Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる | Windows で Claude Code が黙って壊れるとき">
-<meta property="og:description" content="Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\ のはずの所が \ 1つになっている。確認コードと直し方を掲載。">
+<meta property="og:description" content="Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\ のはずの所が \ 1つになっている。作者の PC では 2.1.341 で再現せず。確認コードと直し方を掲載。">
 <meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html">
 <meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code の Bash ツールで、\\\\（バックスラッシュ2つ）が \\ 1つになる", "description": "Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\\\ のはずの所が \\ 1つになっている。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code の Bash ツールで、\\\\（バックスラッシュ2つ）が \\ 1つになる", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html"}]}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code の Bash ツールで、\\\\（バックスラッシュ2つ）が \\ 1つになる", "description": "Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\\\ のはずの所が \\ 1つになっている。作者の PC では 2.1.341 で再現せず。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code の Bash ツールで、\\\\（バックスラッシュ2つ）が \\ 1つになる", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h10.html"}]}]}</script>
 <link rel="stylesheet" href="../style.css">
 </head>
 <body>
@@ -23,6 +23,7 @@
 <main>
 <p class="id">H10</p>
 <h1>Windows の Claude Code の Bash ツールで、\\（バックスラッシュ2つ）が \ 1つになる</h1>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.339 までは再現し、2.1.340〜2.1.341 では再現しませんでした（2026-12-10 に確認）。</p>
 <p class="lead">Claude Code Bash バックスラッシュ 消える · Claude Code Windows backslash</p>
 <h2>症状</h2>
 <p>Claude Code に Bash ツールで書かせたスクリプトや正規表現で、\\ のはずの所が \ 1つになっている。単引用符の中でも、引用符付きのヒアドキュメントの中でも起きる。エラーは出ず、壊れた中身のまま動く。</p>
