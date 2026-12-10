@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows で Claude Code・Codex CLI をチームに入れる前に ── 安全導入パック</title>
+<meta name="description" content="Windows の端末で Claude Code・Codex CLI をチームに入れる担当者向けに、稟議の資料・チェックリスト・設定の雛形・検査スクリプトをまとめた一式の案内。チェックリストは無料の見本があります。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/team/">
+<meta property="og:title" content="Windows で Claude Code・Codex CLI をチームに入れる前に ── 安全導入パック">
+<meta property="og:description" content="稟議の資料・チェックリスト・設定の雛形・検査スクリプトの一式。チェックリストは無料の見本があります。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/team/">
+<style>
+:root { --bg:#0e1116; --panel:#161b22; --line:#2b3442; --text:#e6edf3; --muted:#9aa7b4; --accent:#7cc4ff;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,Menlo,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif; }
+@media (prefers-color-scheme: light) {
+  :root { --bg:#f5f7fa; --panel:#ffffff; --line:#d5dce5; --text:#17202b; --muted:#5b6878; --accent:#0b62b0; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.75 var(--sans); }
+main { max-width:860px; margin:0 auto; padding:28px 20px 40px; }
+a { color:var(--accent); }
+h1 { font-size:1.8rem; line-height:1.4; margin:0 0 8px; }
+h2 { margin-top:2em; padding-top:.4em; border-top:1px solid var(--line); font-size:1.3rem; }
+code { font-family:var(--mono); font-size:.92em; background:var(--panel); padding:1px 4px; border-radius:4px; }
+.lead { color:var(--muted); }
+.box { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:6px 18px 12px; margin:20px 0; }
+.box h2 { border:0; margin-top:.8em; padding:0; }
+li { margin-bottom:.4em; }
+footer { color:var(--muted); font-size:.9rem; margin-top:3em; border-top:1px solid var(--line); padding-top:1em; }
+</style>
+</head>
+<body>
+<main>
+<p><a href="../ja/index.html">← 症状の一覧（日本語）</a></p>
+<h1>Windows で Claude Code・Codex CLI をチームに入れる前に</h1>
+<p class="lead">このサイトの作者が、Windows の端末で Claude Code・Codex CLI をチームに入れる担当者（EM・CTO・情報システム部門）のためにまとめた「安全導入パック」の案内です。</p>
+
+<h2>チームに配る前に確かめたい症状</h2>
+<p>このサイトの症状のうち、チームに配る設定に関わるものです。どれも作者の PC で確かめました（試した版と日付は各ページにあります）。</p>
+<ul>
+<li><a href="../ja/h01.html">Claude Code の PreToolUse フックが、タイムアウト（時間切れ）になると書き込みを止めずに通す</a></li>
+<li><a href="../ja/h02.html">PowerShell のフックを -Command で呼ぶと、Claude Code の拒否が素通りする</a></li>
+<li><a href="../ja/h03.html">Claude Code のフックが1つも動かない（disableAllHooks が残っている）</a></li>
+<li><a href="../ja/h05.html">Claude Code のフックのパスを \ で書くと、フックが起動せず書き込みが通る（終了コード 127）</a></li>
+<li><a href="../ja/h17.html">リポジトリのサブフォルダで Claude Code を起動すると、ルートの .claude/settings.json のフックが効かない</a></li>
+<li><a href="../ja/h06.html">Windows の短い名前（8.3）で Claude Code に Write・Edit させると、元のファイル名が消える</a></li>
+<li><a href="../ja/c01.html">Codex CLI が PowerShell 5.1 でパイプに渡した日本語が ? になる（終了コード 0）</a></li>
+</ul>
+<p>もう1つ、<code>.env</code> を読ませない設定（権限の deny）にしても、<code>python -c</code> から中身が読めた件は、Zenn の記事に書きました → <a href="https://zenn.dev/kamijo_aoto/articles/claude-code-deny-env-python-bypass">Windows の Claude Code で .env を deny しても、python -c で中身が読めた</a></p>
+
+<div class="box">
+<h2>まず無料で: チーム共通チェックリスト</h2>
+<p>導入前／端末ごとの初日／プロジェクトごと／毎月と版の更新／事故のあと、の5つに分けたチェックリストです。主に Claude Code 向けで、Codex CLI も使うときの確かめる項目を含みます。PowerShell にそのまま貼れる「本当に止まるか」の試し方つきです。パックに入っている物と同じ中身を、見本として無料で出しています。</p>
+<p><a href="https://payhip.com/b/FbXeh">無料の見本（Payhip、0 米ドル）</a></p>
+</div>
+
+<h2>パックの中身（zip 1つ、日本語）</h2>
+<ul>
+<li><strong>稟議用ガイド</strong>: Windows で AI コーディング道具を使うときのリスク対策表（8項目。対策・残るリスク・担当の欄つき）と、だれが・いつ・記録をどこに残すかを決める表。[ ] を埋めて添付資料にできます</li>
+<li><strong>チーム共通チェックリスト</strong>: 上の無料の見本と同じ物</li>
+<li><strong>設定の雛形</strong>: Claude Code 用の設定（管理・ユーザー・プロジェクト）と、秘匿ファイルを守るフック（PowerShell。Claude Code 用で、Codex CLI ではまだ試していません）。Codex CLI には注意書きとフックが動くかの試し。ほかに <code>CLAUDE.md</code>・<code>AGENTS.md</code> に写す決まり、UTF-8 のプロファイル、<code>.gitattributes</code>・<code>.gitignore</code>。フックは <code>.env</code> などの秘匿ファイルを名指しして読む命令を止めますが、名前を直接書かない読み方（中で開くスクリプト <code>python x.py</code> や、命令に書かれた <code>EN6175~1.LOC</code> のような一部の短い名前）は止められません。秘匿ファイルを作業フォルダの外に置く決まりと組み合わせます</li>
+<li><strong>検査スクリプト</strong>: チームの <code>settings.json</code> の危険な設定・素通りするフックの書き方・鍵やメールアドレスの混入・文字コードの誤りを指摘します。Codex CLI の <code>.codex/hooks.json</code> も、フックの書き方・混入・文字コードを検査できます（Python。通信しません）</li>
+<li><strong>試験と根拠の一覧</strong>: フックと検査スクリプトが文書どおりに動くかを確かめる試験（pytest）と、文書に出てくる実測と公式文書の引用の版・日付・出典</li>
+</ul>
+
+<div class="box">
+<h2>パックを見る</h2>
+<p>パックは、作者が Payhip で売っている有料の zip です。値段・支払い・返品の決まり・動作環境・ライセンスの全文・特定商取引法に基づく表記は、Payhip の商品ページにあります。</p>
+<p><a href="https://payhip.com/b/gVdfG">安全導入パック（Payhip、有料）</a></p>
+</div>
+
+<h2>しないこと</h2>
+<ul>
+<li>効果の保証。結果は作者の PC 1台（日本語の Windows 11、Windows PowerShell 5.1）の物で、版が上がると答えが変わることがあります</li>
+<li>送信先のデータの扱い（学習に使われるか等）の判断。御社の契約のプランの公式の文書でご確認ください</li>
+<li>Mac・Linux・WSL2、PowerShell 7、英語版の Windows での確認</li>
+<li>設定のレビュー、相談、御社の端末の操作</li>
+</ul>
+
+<footer>
+<p>作者は Anthropic・OpenAI・Microsoft とは関係のない個人です。 · <a href="../ja/index.html">症状の一覧に戻る</a></p>
+</footer>
+</main>
+</body>
+</html>

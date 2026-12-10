@@ -31,7 +31,7 @@ GALLERY = ROOT / "gallery"
 # Their files are copied as they are; only the config.js of quiz and airbag is written here, from BASE, BOOK
 # and AIRBAG_URL.
 EXTRAS = ROOT / "extras"
-EXTRA_PAGES = ("quiz/index.html", "airbag/index.html", "agent-win-doctor/index.html")
+EXTRA_PAGES = ("quiz/index.html", "airbag/index.html", "agent-win-doctor/index.html", "team/index.html")
 # Symptom pages that agent-win-doctor cites as proof, and the rule that finds the same setting.
 # tests/test_extras.py checks this against the published agent_win_doctor.py.
 AWD_RULES = {"h01": "AWD103", "h02": "AWD102", "h03": "AWD105", "h04": "AWD110", "h05": "AWD101",
@@ -39,6 +39,11 @@ AWD_RULES = {"h01": "AWD103", "h02": "AWD102", "h03": "AWD105", "h04": "AWD110",
 # Pages that get the Airbag line: a guard hook that lets the call through or never starts.
 AIRBAG_PAGES = ("h01", "h02", "h05", "h21", "h25")
 AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: the quiz and the demo show "coming soon".
+# Japanese pages that link to /team/ (extras/team, the guide for people who bring these tools to a team; it is in
+# Japanese only). The same 7 symptoms /team/ links to. A line in the related list, not a box, so a page keeps at
+# most the Airbag box. The label says the page leads to a paid pack.
+TEAM_PAGES = ("h01", "h02", "h03", "h05", "h17", "h06", "c01")
+TEAM_LABEL = "チームで Claude Code・Codex CLI を入れる担当者へ（有料のパックと無料の見本の案内）"
 # Assumed GitHub Pages address; change here if the repository lives elsewhere.
 BASE = "https://cart231-ffly-b.github.io/cc-win-symptoms/"
 DOCTOR_COMMAND = f"irm {BASE}doctor.ps1 | iex"
@@ -529,6 +534,8 @@ def page(tr, lang):
     rel = [free] + ([links["repo"]] if links["repo"] and links["repo"] != free else [])
     if lang == "ja" and tr["id"] in ZENN_ARTICLES:
         rel.append(ZENN_ARTICLES[tr["id"]])
+    if lang == "ja" and tr["id"] in TEAM_PAGES:
+        rel.append((TEAM_LABEL, "../team/index.html"))
     out.append(f'<h2>{e(t["related"])}</h2>\n<ul><li>{doctor_link(lang)}</li>'
                + "".join(f'<li>{anchor(*link)}</li>' for link in rel) + "</ul>\n")
     out.append(kit_box(lang))
@@ -576,6 +583,7 @@ def index(lang):
                f'<p>{anchor(t["awd"], "../agent-win-doctor/index.html")}</p>\n')
     if lang == "ja":
         out.append(f'<p>{e(BOOK["note"])}{book_link()}</p>\n')
+        out.append(f'<p>{anchor(TEAM_LABEL, "../team/index.html")}</p>\n')
         out.append('<ul>' + "".join(f'<li>{anchor(title, filename)}</li>' for filename, (title, _) in GUIDES.items())
                    + '</ul>\n')
     for head_key in CATEGORIES:
