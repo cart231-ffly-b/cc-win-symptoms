@@ -31,7 +31,10 @@ GALLERY = ROOT / "gallery"
 # Their files are copied as they are; only the config.js of quiz and airbag is written here, from BASE, BOOK
 # and AIRBAG_URL.
 EXTRAS = ROOT / "extras"
-EXTRA_PAGES = ("quiz/index.html", "airbag/index.html", "agent-win-doctor/index.html", "team/index.html")
+EXTRA_PAGES = ("quiz/index.html", "airbag/index.html", "agent-win-doctor/index.html", "team/index.html",
+               "hook-builder/index.html")
+# Symptom pages whose fix is the way a hook entry is written: their related list links /hook-builder/.
+HB_PAGES = ("h01", "h02", "h05", "h17", "h25")
 # Symptom pages that agent-win-doctor cites as proof, and the rule that finds the same setting.
 # tests/test_extras.py checks this against the published agent_win_doctor.py.
 AWD_RULES = {"h01": "AWD103", "h02": "AWD102", "h03": "AWD105", "h04": "AWD110", "h05": "AWD101",
@@ -182,7 +185,8 @@ T = {
         "scoreboard": "Windows の症状を確認した週次結果",
         "quiz": "クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）",
         "quiz_step": "フックがその命令を止めるか、7問で当てて確かめる。",
-        "awd": "agent-win-doctor: Claude Code と Codex CLI のフックの設定を読み、黙って通る設定を探す無料の道具（Python、通信なし、説明は英語）",
+        "awd": "agent-win-doctor: Claude Code と Codex CLI のフックの設定を読み、黙って通る設定を探す無料の道具（Python、通信なし。--lang ja で結果が日本語）",
+        "hb": "フックの設定を作るページ: スクリプトのパスを入れると、Windows で素通りしない書き方の1本を出す（ブラウザの中だけで動く）",
         "index": "一覧へ",
         "hooks": "Claude Code のフック",
         "tools": "Claude Code のツール・CLAUDE.md",
@@ -223,6 +227,7 @@ T = {
         "quiz": "Quiz: Will Claude Code block this? (7 questions, every answer tested on the author's PC)",
         "quiz_step": "Guess whether a hook blocks the command, in 7 questions.",
         "awd": "agent-win-doctor: a free, offline check of your Claude Code and Codex CLI hook settings (Python)",
+        "hb": "Hook setting builder: enter the path of your script and get a hook entry that does not fail open on Windows (runs in your browser)",
         "index": "All symptoms",
         "hooks": "Claude Code hooks",
         "tools": "Claude Code tools and CLAUDE.md",
@@ -534,6 +539,8 @@ def page(tr, lang):
     rel = [free] + ([links["repo"]] if links["repo"] and links["repo"] != free else [])
     if lang == "ja" and tr["id"] in ZENN_ARTICLES:
         rel.append(ZENN_ARTICLES[tr["id"]])
+    if tr["id"] in HB_PAGES:
+        rel.append((T[lang]["hb"], f"../hook-builder/index.html?lang={lang}"))
     if lang == "ja" and tr["id"] in TEAM_PAGES:
         rel.append((TEAM_LABEL, "../team/index.html"))
     out.append(f'<h2>{e(t["related"])}</h2>\n<ul><li>{doctor_link(lang)}</li>'
@@ -580,7 +587,8 @@ def index(lang):
                f'<p>{e(t["doctor_skips"])}</p>\n'
                f'<p><a href="../scoreboard/{scoreboard_page}">{e(t["scoreboard"])}</a></p>\n'
                f'<p>{quiz_link(lang)}</p>\n'
-               f'<p>{anchor(t["awd"], "../agent-win-doctor/index.html")}</p>\n')
+               f'<p>{anchor(t["awd"], "../agent-win-doctor/index.html")}</p>\n'
+               f'<p>{anchor(t["hb"], f"../hook-builder/index.html?lang={lang}")}</p>\n')
     if lang == "ja":
         out.append(f'<p>{e(BOOK["note"])}{book_link()}</p>\n')
         out.append(f'<p>{anchor(TEAM_LABEL, "../team/index.html")}</p>\n')

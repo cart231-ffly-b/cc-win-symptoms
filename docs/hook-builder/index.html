@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows で素通りしないフックの設定を作る（Claude Code・Codex CLI）</title>
+<meta name="description" content="スクリプトのパスを入れると、Windows で黙って素通りしない書き方の PreToolUse フックの設定（Claude Code の settings.json、Codex CLI の hooks.json）を作ります。ブラウザの中だけで動き、何も送りません。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/hook-builder/">
+<style>
+:root { --bg:#0e1116; --panel:#161b22; --line:#2b3442; --text:#e6edf3; --muted:#9aa7b4; --accent:#7cc4ff; --warn:#f0b35a; --bad:#ff7b72;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,Menlo,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI",Meiryo,sans-serif; }
+@media (prefers-color-scheme: light) {
+  :root { --bg:#f5f7fa; --panel:#ffffff; --line:#d5dce5; --text:#17202b; --muted:#5b6878; --accent:#0b62b0; --warn:#8a5a00; --bad:#b42318; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:16px/1.7 var(--sans); }
+main { max-width:860px; margin:0 auto; padding:24px 20px 40px; }
+a { color:var(--accent); }
+h1 { font-size:1.6rem; line-height:1.4; margin:8px 0; }
+h2 { font-size:1.2rem; margin-top:1.8em; padding-top:.4em; border-top:1px solid var(--line); }
+.lead, .muted { color:var(--muted); }
+.top { display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:16px 0; }
+label { display:block; font-weight:600; margin-top:12px; }
+input[type=text], input[type=number] { width:100%; padding:8px 10px; font:15px var(--mono); color:var(--text); background:var(--bg);
+  border:1px solid var(--line); border-radius:6px; }
+input[type=number] { width:8em; }
+.radios label { display:inline-block; font-weight:400; margin-right:18px; }
+pre { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:12px; overflow-x:auto; font:14px/1.5 var(--mono); }
+button { font:inherit; padding:6px 14px; border-radius:6px; border:1px solid var(--line); background:var(--panel); color:var(--text); cursor:pointer; }
+button.primary { border-color:var(--accent); }
+.warn { color:var(--warn); } .bad { color:var(--bad); font-weight:600; }
+code { font-family:var(--mono); font-size:.92em; }
+li { margin-bottom:.45em; }
+footer { color:var(--muted); font-size:.9rem; margin-top:3em; border-top:1px solid var(--line); padding-top:1em; }
+</style>
+</head>
+<body>
+<main>
+<div class="top">
+  <a id="back" href="../ja/index.html">← 症状の一覧</a>
+  <button type="button" id="lang">English</button>
+</div>
+<h1 id="title"></h1>
+<p class="lead" id="lead"></p>
+
+<div class="panel">
+  <span id="t-tool" style="font-weight:600"></span>
+  <div class="radios">
+    <label><input type="radio" name="tool" value="claude" checked> Claude Code</label>
+    <label><input type="radio" name="tool" value="codex"> Codex CLI</label>
+  </div>
+  <label for="path" id="t-path"></label>
+  <input type="text" id="path" spellcheck="false" autocomplete="off" placeholder="C:/Users/me/hooks/deny.ps1">
+  <label for="matcher" id="t-matcher"></label>
+  <input type="text" id="matcher" spellcheck="false" autocomplete="off">
+  <div id="timeout-row">
+    <label for="timeout" id="t-timeout"></label>
+    <input type="number" id="timeout" min="1" max="600" value="30">
+  </div>
+</div>
+
+<div id="out">
+  <h2 id="t-result"></h2>
+  <p id="where"></p>
+  <ul id="warnings" class="warn"></ul>
+  <p id="errors" class="bad"></p>
+  <pre id="snippet"></pre>
+  <p><button type="button" class="primary" id="copy"></button> <button type="button" id="save"></button> <span id="copied" class="muted"></span></p>
+  <h2 id="t-notes"></h2>
+  <ul id="notes"></ul>
+</div>
+
+<h2 id="t-tested"></h2>
+<ul id="tested"></ul>
+
+<h2 id="t-more"></h2>
+<ul id="more"></ul>
+
+<footer><p id="foot"></p></footer>
+</main>
+<script src="builder.js"></script>
+<script>
+"use strict";
+var T = {
+  ja: {
+    title: "Windows で素通りしないフックの設定を作る",
+    lead: "スクリプトのパスを入れると、Windows で黙って素通りしない書き方の PreToolUse フックの設定（Claude Code の settings.json、Codex CLI の hooks.json）を作ります。ブラウザの中だけで動き、入れたパスはどこにも送りません。扱うのは、フックを1本足す書き方だけです。",
+    back: "← 症状の一覧", other: "English",
+    tool: "道具", path: "フックのスクリプトのパス（.ps1・.py・.cmd・.bat・.exe）", matcher: "matcher（どの道具の呼び出しで動かすか）",
+    timeout: "timeout（秒。Claude Code だけ）", result: "設定", notes: "入れる前に読む", tested: "試した版", more: "関連",
+    copy: "コピー", save: "hooks.json を保存（BOM なし）", copied: "コピーした",
+    where_claude: "ユーザーの設定 <code>%USERPROFILE%/.claude/settings.json</code> の今の中身に、<code>hooks</code> の項目を足す。",
+    where_codex: "プロジェクトの <code>.codex/hooks.json</code> として保存する（BOM なしの UTF-8）。すでに hooks.json があるなら、丸ごと置き換えずに今の中身に足す（置き換えると、ほかのフックが消える）。",
+    errors: {
+      path_empty: "スクリプトのパスを入れてください。",
+      path_not_absolute: "C:/ のように、ドライブ文字から始まる絶対パスを入れてください（相対パスは、起動したフォルダによって指す先が変わります）。",
+      path_network: "ネットワークのパス（\\\\server\\share）は扱いません。手元のドライブに置いてください。",
+      path_bad_char: "パスに \" ` $ % や制御文字があると、シェルがパスを書き換えるので扱いません。別のフォルダに置いてください。",
+      path_bad_ext: ".ps1・.py・.cmd・.bat・.exe のどれかにしてください。"
+    },
+    warnings: {
+      quotes_removed: "前後の引用符を外しました。",
+      backslashes_converted: "\\ を / に替えました。\\ のままだと、Git Bash がパスを壊してフックが起動しません（<a href=\"../ja/h05.html\">h05</a>）。"
+    },
+    notes: {
+      onfailure_claude: "<code>\"onFailure\": \"block\"</code> は、フックが起動できない・落ちた・時間切れのときも止める指定です（Claude Code 2.1.295 以降）。無いと、こうした失敗は黙って通ります（<a href=\"../ja/h01.html\">h01</a>）。代わりに、フックが動かない間は、matcher に合う呼び出しが全部止まります。",
+      onfailure_codex: "<code>\"onFailure\": \"block\"</code> は Codex 0.173.0 で入りました（ソースの PR #62831 で確認）。0.161.0 では、書いても黙って無視されました（測定）。",
+      codex_trust: "公式の説明書によると、hooks.json は <code>%USERPROFILE%\\.codex\\hooks.json</code> か、信頼したプロジェクトの <code>.codex/hooks.json</code> に置きます。新しいフックと書き換えたフックは、Codex の <code>/hooks</code> で確かめて信頼するまで動きません。入れたのに止まらないときは、まずここを見てください。",
+      codex_apply_patch: "Codex は、ファイルの書き換えを <code>apply_patch</code> という名前でフックに渡し、パッチの文（<code>*** Update File: …</code> など）は <code>tool_input.command</code> に入ります。matcher が <code>Bash</code> だけだと、書き換えではフックが呼ばれません。スクリプトの側でも、apply_patch の入力を見分けてください（Codex CLI 0.174.0-alpha.17 で測定、2026-12-10）。",
+      codex_version: "Codex は 0.174.0 以降にしてください（<code>codex --version</code>）。0.161.0 では、終了コード 2 が 1 になって「失敗」に数えられ、素通りしました（測定）。0.174.0 で直ったことはソース（PR #64013）で確かめ、0.174.0-alpha.17 では 2 がそのまま届きました（測定）。行の後ろに <code>; exit $LASTEXITCODE</code> は付けないでください。プログラムが起動できなかったときに 0 で終わり、onFailure を付けても止まりません。",
+      codex_no_bom: "hooks.json は BOM なしの UTF-8 で保存してください。BOM があると、Codex はそのファイルのフックを1つも読みません。上の「保存」は BOM なしで書き出します。Windows PowerShell 5.1 の <code>Set-Content -Encoding UTF8</code> と <code>Out-File -Encoding utf8</code> は BOM を付けます。",
+      claude_user_settings: "止めるためのフックは、ユーザーの設定に置いてください。プロジェクトの <code>.claude/settings.json</code> だけに置くと、リポジトリのサブフォルダで Claude Code を起動したときに効きません（<a href=\"../ja/h17.html\">h17</a>）。ファイルを丸ごと置き換えると、ほかの設定が消えます。",
+      stdin_ps1: "スクリプトの先頭に <code>$ErrorActionPreference = 'Stop'</code> を書き、標準入力はバイトで読んで UTF-8 で解いてください。<code>[Console]::In</code> のまま読むと、日本語の名前のフォルダで JSON が読めず、Windows PowerShell は 0 で終わって、onFailure を付けても通りました（Codex CLI 0.174.0-alpha.17 で測定、2026-12-07。Claude Code では測っていません）。",
+      stdin_py: "標準入力はバイトで読んで UTF-8 で解いてください: <code>json.loads(sys.stdin.buffer.read().decode('utf-8'))</code>。<code>sys.stdin</code> のまま読むと、日本語の Windows では cp932 として読まれ、日本語の名前のフォルダで落ちます（<a href=\"../ja/h04.html\">h04</a>）。",
+      py_launcher: "<code>py</code> は python.org の Python に付くランチャーです。py が無い PC では、python.exe のフルパスを書いてください（Codex では先頭に <code>&amp;</code> を付けます: <code>&amp; \"C:/…/python.exe\" \"C:/…/hook.py\"</code>）。",
+      claude_no_args: "<code>\"args\"</code> は足さないでください。args があると Claude Code はシェルを通さずに直接起動し、.cmd・.bat は起動できません（<a href=\"../ja/h25.html\">h25</a>）。",
+      test_once: "入れたら1回試してください。スクリプトを一時的に「理由を標準エラーに書いて exit 2」にして、呼び出しが止まるかを見ます。設定全体は <a href=\"../agent-win-doctor/index.html\">agent-win-doctor</a> で点検できます。"
+    },
+    tested: [
+      "Claude Code 2.1.341（2026-12-10）: このページが作った .ps1・.py・.cmd の設定をそのまま <code>--settings</code> で読ませ、日本語と空白の入ったフォルダで、Write の呼び出しが止まることを確かめました。同じ形で exit 0 のフックなら書き込まれることも確かめました。",
+      "Codex CLI: 形は作者の測定（codex-cli 0.161.0 と 0.174.0-alpha.17、2026-12-06）によります。書き換えが apply_patch で届くことは、0.174.0-alpha.17 で測りました（2026-12-10）。このページの設定そのものは、Codex では動かしていません。",
+      "作ったどの設定も agent-win-doctor 0.2.0 で引っかからないことと、Git Bash（Claude Code の形）と Windows PowerShell 5.1（Codex の形）でスクリプトが起動して終了コード 2 が届くことを、試験で確かめています。.exe は形だけで、動かしていません。",
+      "どれも作者の PC 1台（日本語の Windows 11、Git for Windows あり）での結果です。版が上がると答えが変わることがあります。"
+    ],
+    more: [
+      "<a href=\"../agent-win-doctor/index.html\">agent-win-doctor</a>: 今ある設定ファイルを読んで、素通りする書き方を探す無料の道具",
+      "<a href=\"https://zenn.dev/kamijo_aoto/articles/codex-cli-hooks-windows-powershell\">Codex CLI のフックを Windows で書くときの測定（Zenn の記事）</a>",
+      "<a href=\"../team/index.html\">チームで Claude Code・Codex CLI を入れる担当者へ（有料のパックと無料の見本の案内）</a>"
+    ],
+    foot: "作者は Anthropic・OpenAI・Microsoft とは関係のない個人です。"
+  },
+  en: {
+    title: "Build a hook setting that does not fail open on Windows",
+    lead: "Enter the path of your hook script and get a PreToolUse hook entry for Claude Code (settings.json) or Codex CLI (hooks.json), written so it does not silently let calls through on Windows. It runs only in your browser; the path is not sent anywhere. It covers adding one hook, nothing more.",
+    back: "← All symptoms", other: "日本語",
+    tool: "Tool", path: "Path of the hook script (.ps1, .py, .cmd, .bat, .exe)", matcher: "matcher (which tool calls start the hook)",
+    timeout: "timeout (seconds, Claude Code only)", result: "Setting", notes: "Read before you add it", tested: "Versions tested", more: "Related",
+    copy: "Copy", save: "Save hooks.json (no BOM)", copied: "Copied",
+    where_claude: "Merge the <code>hooks</code> key into your user settings, <code>%USERPROFILE%/.claude/settings.json</code>.",
+    where_codex: "Save it as <code>.codex/hooks.json</code> in the project (UTF-8 without a BOM). If you already have a hooks.json, merge this into it instead: replacing the file drops your other hooks.",
+    errors: {
+      path_empty: "Enter the path of the script.",
+      path_not_absolute: "Enter an absolute path that starts with a drive letter, such as C:/ (a relative path depends on the folder Claude Code or Codex starts in).",
+      path_network: "Network paths (\\\\server\\share) are not supported. Keep the script on a local drive.",
+      path_bad_char: "Paths with \" ` $ % or control characters are not supported: the shell would rewrite them. Use another folder.",
+      path_bad_ext: "Use a .ps1, .py, .cmd, .bat or .exe file."
+    },
+    warnings: {
+      quotes_removed: "Removed the quotes around the path.",
+      backslashes_converted: "Changed \\ to /. With \\ Git Bash mangles the path and the hook never starts (<a href=\"../en/h05.html\">h05</a>)."
+    },
+    notes: {
+      onfailure_claude: "<code>\"onFailure\": \"block\"</code> also blocks when the hook cannot start, crashes or times out (Claude Code 2.1.295 or later). Without it those failures let the call through (<a href=\"../en/h01.html\">h01</a>). In exchange, while the hook cannot run, every call that matches the matcher is blocked.",
+      onfailure_codex: "<code>\"onFailure\": \"block\"</code> came in Codex 0.173.0 (seen in the source, PR #62831). Version 0.161.0 silently ignored it (measured).",
+      codex_trust: "According to the official docs, hooks.json goes in <code>%USERPROFILE%\\.codex\\hooks.json</code> or in <code>.codex/hooks.json</code> of a trusted project. A new or changed hook does not run until you review and trust it with <code>/hooks</code> in Codex. If the hook does not block after you add it, check this first.",
+      codex_apply_patch: "Codex passes file edits to hooks as <code>apply_patch</code>, with the patch text (<code>*** Update File: …</code> and so on) in <code>tool_input.command</code>. With a matcher of only <code>Bash</code>, file edits never reach the hook. Make the script tell apply_patch input apart too (measured with Codex CLI 0.174.0-alpha.17, 2026-12-10).",
+      codex_version: "Use Codex 0.174.0 or later (<code>codex --version</code>). With 0.161.0 an exit code 2 arrived as 1, counted as a failure, and the call went through (measured). The fix in 0.174.0 was seen in the source (PR #64013), and 0.174.0-alpha.17 passed the 2 on (measured). Do not add <code>; exit $LASTEXITCODE</code>: when the program cannot start, the line then ends with 0 and even onFailure does not block.",
+      codex_no_bom: "Save hooks.json as UTF-8 without a BOM. With a BOM, Codex reads none of the hooks in the file. The Save button above writes it without a BOM. In Windows PowerShell 5.1, <code>Set-Content -Encoding UTF8</code> and <code>Out-File -Encoding utf8</code> add a BOM.",
+      claude_user_settings: "Put a hook that must block in your user settings. In the project's <code>.claude/settings.json</code> alone it does not run when Claude Code starts in a subfolder of the repo (<a href=\"../en/h17.html\">h17</a>). Replacing the whole file drops your other settings.",
+      stdin_ps1: "Start the script with <code>$ErrorActionPreference = 'Stop'</code> and read stdin as bytes, decoded as UTF-8. Read through <code>[Console]::In</code>, the JSON could not be parsed in a Japanese-named folder, Windows PowerShell ended with 0, and the call went through even with onFailure (measured with Codex CLI 0.174.0-alpha.17, 2026-12-07; not measured under Claude Code).",
+      stdin_py: "Read stdin as bytes and decode UTF-8: <code>json.loads(sys.stdin.buffer.read().decode('utf-8'))</code>. Plain <code>sys.stdin</code> uses the ANSI code page on Windows (cp932 on a Japanese PC), and the hook fails in a folder with a non-ASCII name (<a href=\"../en/h04.html\">h04</a>).",
+      py_launcher: "<code>py</code> is the launcher that comes with Python from python.org. Without it, write the full path of python.exe (for Codex, start with <code>&amp;</code>: <code>&amp; \"C:/…/python.exe\" \"C:/…/hook.py\"</code>).",
+      claude_no_args: "Do not add <code>\"args\"</code>. With args, Claude Code starts the command directly, without a shell, and .cmd and .bat files cannot start that way (<a href=\"../en/h25.html\">h25</a>).",
+      test_once: "Test it once after adding it: make the script write a reason to stderr and exit 2 for a moment, and check that the call is blocked. <a href=\"../agent-win-doctor/index.html\">agent-win-doctor</a> checks your whole setup."
+    },
+    tested: [
+      "Claude Code 2.1.341 (2026-12-10): the .ps1, .py and .cmd settings made by this page, loaded as they are with <code>--settings</code>, blocked a Write call in a folder whose name has Japanese and a space. With the same setup, a hook that exits 0 let the file be written.",
+      "Codex CLI: the forms come from the author's measurements (codex-cli 0.161.0 and 0.174.0-alpha.17, 2026-12-06; the write-up is in Japanese). That file edits arrive as apply_patch was measured with 0.174.0-alpha.17 (2026-12-10). The settings made by this page were not run under Codex.",
+      "Tests check that every setting the page makes passes agent-win-doctor 0.2.0, and that the script starts and its exit code 2 arrives in Git Bash (Claude Code forms) and Windows PowerShell 5.1 (Codex forms). The .exe form is checked statically only.",
+      "All results are from one PC (Japanese Windows 11 with Git for Windows). Newer versions can change the answers."
+    ],
+    more: [
+      "<a href=\"../agent-win-doctor/index.html\">agent-win-doctor</a>: a free tool that reads your existing settings and finds hooks that fail open",
+      "<a href=\"https://zenn.dev/kamijo_aoto/articles/codex-cli-hooks-windows-powershell\">Measurements of Codex CLI hooks on Windows (Zenn, in Japanese)</a>"
+    ],
+    foot: "The author is an individual with no relation to Anthropic, OpenAI or Microsoft."
+  }
+};
+
+var lang = (function () {
+  var q = new URLSearchParams(location.search).get("lang");
+  if (q === "ja" || q === "en") return q;
+  return (navigator.language || "").toLowerCase().indexOf("ja") === 0 ? "ja" : "en";
+})();
+var $ = function (id) { return document.getElementById(id); };
+var current = null;
+
+function tool() { return document.querySelector("input[name=tool]:checked").value; }
+
+function list(el, items) {
+  el.innerHTML = "";
+  items.forEach(function (html) { var li = document.createElement("li"); li.innerHTML = html; el.appendChild(li); });
+}
+
+function render() {
+  var t = T[lang];
+  document.documentElement.lang = lang;
+  document.title = t.title + " (Claude Code / Codex CLI)";
+  $("title").textContent = t.title; $("lead").textContent = t.lead;
+  $("back").textContent = t.back; $("back").href = "../" + lang + "/index.html"; $("lang").textContent = t.other;
+  ["tool", "path", "matcher", "timeout", "result", "notes", "tested", "more"].forEach(function (k) { $("t-" + k).textContent = t[k]; });
+  $("copy").textContent = t.copy; $("save").textContent = t.save; $("foot").textContent = t.foot;
+  list($("tested"), t.tested); list($("more"), t.more);
+  var tl = tool();
+  $("timeout-row").style.display = tl === "claude" ? "" : "none";
+  $("save").style.display = tl === "codex" ? "" : "none";
+  $("matcher").placeholder = HookBuilder.DEFAULT_MATCHER[tl];
+  var path = $("path").value;
+  if (!path.trim()) { $("out").style.display = "none"; return; }
+  $("out").style.display = "";
+  current = HookBuilder.build({ tool: tl, path: path, matcher: $("matcher").value, timeout: $("timeout").value });
+  $("copied").textContent = "";
+  if (!current.ok) {
+    $("errors").textContent = current.errors.map(function (k) { return t.errors[k]; }).join(" ");
+    $("snippet").textContent = ""; $("where").innerHTML = ""; list($("warnings"), []); list($("notes"), []);
+    $("copy").disabled = $("save").disabled = true;
+    return;
+  }
+  $("errors").textContent = "";
+  $("copy").disabled = $("save").disabled = false;
+  $("where").innerHTML = tl === "claude" ? t.where_claude : t.where_codex;
+  list($("warnings"), current.warnings.map(function (k) { return t.warnings[k]; }));
+  $("snippet").textContent = current.text;
+  list($("notes"), current.notes.map(function (k) { return t.notes[k]; }));
+}
+
+$("copy").addEventListener("click", function () {
+  if (!current || !current.ok) return;
+  navigator.clipboard.writeText(current.text).then(function () { $("copied").textContent = T[lang].copied; });
+});
+$("save").addEventListener("click", function () {
+  if (!current || !current.ok) return;
+  var blob = new Blob([current.text], { type: "application/json" });  // a Blob from a string is UTF-8 without a BOM
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "hooks.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+});
+$("lang").addEventListener("click", function () {
+  lang = lang === "ja" ? "en" : "ja";
+  var u = new URL(location.href); u.searchParams.set("lang", lang); history.replaceState(null, "", u);
+  render();
+});
+["path", "matcher", "timeout"].forEach(function (id) { $(id).addEventListener("input", render); });
+document.querySelectorAll("input[name=tool]").forEach(function (r) { r.addEventListener("change", render); });
+render();
+</script>
+</body>
+</html>

@@ -136,3 +136,19 @@ def test_team_page_is_copied_and_linked_from_its_7_japanese_pages_only(tmp_path,
     for page_id in linked:
         assert (docs / "ja" / f"{page_id}.html").is_file(), page_id
     assert build.BASE + "team/index.html" in (docs / "sitemap.xml").read_text(encoding="utf-8")
+
+
+def test_hook_builder_is_copied_and_linked_from_its_pages(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    source = build.EXTRAS / "hook-builder"
+    names = sorted(p.name for p in source.iterdir() if p.is_file())
+    assert names == ["builder.js", "index.html"]
+    for name in names:
+        assert (docs / "hook-builder" / name).read_bytes() == (source / name).read_bytes(), name
+    assert '<script src="builder.js"></script>' in (source / "index.html").read_text(encoding="utf-8")
+    for lang in ("ja", "en"):
+        href = f'href="../hook-builder/index.html?lang={lang}"'
+        assert (docs / lang / "index.html").read_text(encoding="utf-8").count(href) == 1, lang
+        for tr in build.TRAPS:
+            page = (docs / lang / f"{tr['id']}.html").read_text(encoding="utf-8")
+            assert page.count(href) == (1 if tr["id"] in build.HB_PAGES else 0), (lang, tr["id"])
