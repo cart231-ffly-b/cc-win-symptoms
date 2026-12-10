@@ -59,7 +59,7 @@ footer { color:var(--muted); font-size:.9rem; margin-top:3em; border-top:1px sol
 <ul>
 <li><strong>稟議用ガイド</strong>: Windows で AI コーディング道具を使うときのリスク対策表（8項目。対策・残るリスク・担当の欄つき）と、だれが・いつ・記録をどこに残すかを決める表。[ ] を埋めて添付資料にできます</li>
 <li><strong>チーム共通チェックリスト</strong>: 上の無料の見本と同じ物</li>
-<li><strong>設定の雛形</strong>: Claude Code 用の設定（管理・ユーザー・プロジェクト）と、秘匿ファイルを守るフック（PowerShell。Claude Code 用で、Codex CLI ではまだ試していません）。Codex CLI には注意書きとフックが動くかの試し。ほかに <code>CLAUDE.md</code>・<code>AGENTS.md</code> に写す決まり、UTF-8 のプロファイル、<code>.gitattributes</code>・<code>.gitignore</code>。フックは <code>.env</code> などの秘匿ファイルを名指しして読む命令を止めますが、名前を直接書かない読み方（中で開くスクリプト <code>python x.py</code> や、命令に書かれた <code>EN6175~1.LOC</code> のような一部の短い名前）は止められません。秘匿ファイルを作業フォルダの外に置く決まりと組み合わせます</li>
+<li><strong>設定の雛形</strong>: Claude Code 用の設定（管理・ユーザー・プロジェクト）と、秘匿ファイルを守るフック（PowerShell。Claude Code と Codex CLI で使えます。Codex では秘匿ファイルの書き換え〈apply_patch〉も止めることを、Codex CLI 0.174.0-alpha.17 で確かめました。2026-12-10、パックの 1.0.1 から）。Codex CLI には、注意書きとフックが動くかの試しもあります。ほかに <code>CLAUDE.md</code>・<code>AGENTS.md</code> に写す決まり、UTF-8 のプロファイル、<code>.gitattributes</code>・<code>.gitignore</code>。フックは <code>.env</code> などの秘匿ファイルを名指しして読む命令を止めますが、名前を直接書かない読み方（中で開くスクリプト <code>python x.py</code> や、命令に書かれた <code>EN6175~1.LOC</code> のような一部の短い名前）は止められません。秘匿ファイルを作業フォルダの外に置く決まりと組み合わせます</li>
 <li><strong>検査スクリプト</strong>: チームの <code>settings.json</code> の危険な設定・素通りするフックの書き方・鍵やメールアドレスの混入・文字コードの誤りを指摘します。Codex CLI の <code>.codex/hooks.json</code> も、フックの書き方・混入・文字コードを検査できます（Python。通信しません）</li>
 <li><strong>試験と根拠の一覧</strong>: フックと検査スクリプトが文書どおりに動くかを確かめる試験（pytest）と、文書に出てくる実測と公式文書の引用の版・日付・出典</li>
 </ul>
