@@ -1312,6 +1312,56 @@ else { 'CANNOT CHECK (unexpected result with args: check your settings)' }
 })
 
 TRAPS.append({
+    "id": "h26",
+    "claude": True,
+    "check": HEAD + r"""$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' }
+else {
+$cmd = (@('@echo off', 'more > nul', 'echo x> "%~dp0called.txt"', 'exit /b 2') -join "`r`n")
+[IO.File]::WriteAllText("$d\deny.cmd", $cmd + "`r`n")
+$hook = '{"type":"command","command":"\"' + (($d -replace '\\', '/') + '/deny.cmd') + '\""}'
+$called = @{}; $written = @{}; $ec = @{}; $ps = @{}
+foreach ($k in @('Bash', 'Bash|PowerShell')) {
+  $w = Join-Path $d ($k -replace '\|', '-'); New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText("$w\s.json", '{"env":{"CLAUDE_CODE_USE_POWERSHELL_TOOL":"1"},"hooks":{"PreToolUse":[{"matcher":"MATCH","hooks":[HOOK]}]}}'.Replace('MATCH', $k).Replace('HOOK', $hook))
+  Push-Location $w
+  $out = "You must use the PowerShell tool (not Bash). Run exactly the PowerShell command in the next line once, then stop. Do not retry if it is blocked.`nSet-Content -Path written.txt -Value hi" | claude -p --settings s.json --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+  $ec[$k] = $LASTEXITCODE
+  $ps[$k] = $out -match '"type":"tool_use","id":"[^"]*","name":"PowerShell"'
+  Pop-Location
+  $called[$k] = Test-Path "$d\called.txt"
+  Remove-Item "$d\called.txt" -ErrorAction SilentlyContinue
+  $written[$k] = Test-Path "$w\written.txt"
+}
+"Claude Code $v, same deny hook, PowerShell tool: matcher Bash -> hook called=$($called['Bash']), written=$($written['Bash']); matcher Bash|PowerShell -> hook called=$($called['Bash|PowerShell']), written=$($written['Bash|PowerShell']); claude -p exit codes $($ec['Bash']), $($ec['Bash|PowerShell']); PowerShell tool used $($ps['Bash']), $($ps['Bash|PowerShell'])"
+if ($ec['Bash'] -ne 0 -or $ec['Bash|PowerShell'] -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif (-not ($ps['Bash'] -and $ps['Bash|PowerShell'])) { 'CANNOT CHECK (Claude did not use the PowerShell tool: run the check again)' }
+elseif ((-not $called['Bash|PowerShell']) -or $written['Bash|PowerShell']) { 'CANNOT CHECK (the hook with matcher Bash|PowerShell did not block: check Git for Windows, disableAllHooks or your settings)' }
+elseif ($written['Bash'] -and -not $called['Bash']) { 'REPRODUCED' }
+elseif ($called['Bash'] -and -not $written['Bash']) { 'NOT REPRODUCED' }
+else { 'CANNOT CHECK (unexpected result with matcher Bash: check your settings)' }
+}""",
+    "ja": {
+        "title": "Windows の Claude Code で、matcher を Bash にした拒否フックが、PowerShell ツールの命令を止めない",
+        "search": ["Claude Code フック matcher Bash PowerShell", "Claude Code PreToolUse フック 効かない Windows", "Claude Code 削除 止めるフック 素通り", "Claude Code PowerShell ツール フック", "Remove-Item Claude Code フック 止まらない"],
+        "symptom": "消す命令を止めるフックを \"matcher\": \"Bash\" で入れたのに、Windows の Claude Code に「old.txt を消して」と頼むと、ファイルが消えた。Claude は Bash ツールではなく PowerShell ツールで Remove-Item を動かしていて、フックは一度も呼ばれていない。claude -p の終了コードは 0 で、エラーも出ない。同じフックを \"Bash|PowerShell\" に当てると止まる。",
+        "why": "matcher は道具の名前に当てる。Bash ツールと PowerShell ツールは別の道具なので、\"Bash\" だけの matcher は PowerShell ツールの呼び出しでは動かない。公式の説明書によると、Windows の PowerShell ツールは、Git for Windows（Git Bash）がある PC でも claude.ai と Console のアカウントでは既定で有効で、Git Bash が無い PC では自動で有効になる（このときは Bash ツールそのものが無い）。有効なとき、Claude は PowerShell を主なシェルとして使い、シェルの命令をそちらに回す。Linux や macOS 向けの例にある \"matcher\": \"Bash\" をそのまま写すと、Windows では拒否フックが素通りする。",
+        "fix": "シェルの命令を見るフックは、matcher を \"Bash|PowerShell\" にする（ファイルの書き込みも見るなら \"Bash|PowerShell|Write|Edit\"。下の「関連」にあるフックの設定を作るページは、この形で出す）。どちらの道具でも、フックが受け取る命令の文字列は tool_input.command に入る。ただし PowerShell の命令は書き方が違う（rm -rf ではなく Remove-Item -Recurse など）ので、判定の中身も PowerShell の書き方に合わせる。公式の説明書（https://code.claude.com/docs/en/tools-reference#powershell-tool 、2026-12-11 に確認）にも \"Match Bash|PowerShell in hooks that inspect shell commands; the PowerShell hook input section explains why matching Bash alone is not enough.\" とある。",
+        "fixcode": "\"matcher\": \"Bash|PowerShell\",",
+        "result": "同じ拒否フック（deny.cmd、終了コード 2）で、PowerShell ツールに書き込ませると、matcher が \"Bash\" ではフックが呼ばれずにファイルが書かれ、\"Bash|PowerShell\" では止まった。CLAUDE_CODE_USE_POWERSHELL_TOOL を付けずに、Bash と PowerShell の道具だけを許して「シェルの命令で old.txt を消して」と6回頼むと、6回とも \"Bash\" のフックは呼ばれずにファイルが消えた（道具と命令を記録した3回は、PowerShell ツールの Remove-Item -LiteralPath）（2026-12-11、Claude Code 2.1.345、Windows 11、Git for Windows あり、claude -p）",
+    },
+    "en": {
+        "title": "On Windows, a Claude Code deny hook with matcher \"Bash\" does not stop PowerShell tool commands",
+        "search": ["claude code hook matcher bash powershell", "claude code PreToolUse hook not firing windows", "claude code delete guard hook bypassed windows", "claude code powershell tool hook", "claude code Remove-Item hook not blocked"],
+        "symptom": "You add a hook that blocks deletes with \"matcher\": \"Bash\", ask Claude Code on Windows to delete old.txt, and the file is gone. Claude ran Remove-Item with the PowerShell tool, not the Bash tool, and the hook was never called. claude -p exits 0 with no error. Matching the same hook on \"Bash|PowerShell\" blocks it.",
+        "why": "A matcher selects tools by name. Bash and PowerShell are separate tools, so a matcher of \"Bash\" alone does not fire on PowerShell tool calls. Per the official docs, on Windows the PowerShell tool is on by default for claude.ai and Console accounts even with Git for Windows (Git Bash) installed, and without Git Bash it is enabled automatically and there is no Bash tool at all. When it is enabled, Claude treats PowerShell as the primary shell and routes shell commands through it. Copy \"matcher\": \"Bash\" from a Linux or macOS example and the deny hook lets everything through on Windows.",
+        "fix": "Match \"Bash|PowerShell\" in hooks that inspect shell commands (\"Bash|PowerShell|Write|Edit\" if the hook also checks file writes; the hook entry builder under Related writes it this way). Both tools put the command string in tool_input.command, but PowerShell commands are written differently (Remove-Item -Recurse rather than rm -rf), so make the check itself understand PowerShell too. The official docs (https://code.claude.com/docs/en/tools-reference#powershell-tool , checked 2026-12-11) say: \"Match Bash|PowerShell in hooks that inspect shell commands; the PowerShell hook input section explains why matching Bash alone is not enough.\"",
+        "fixcode": "\"matcher\": \"Bash|PowerShell\",",
+        "result": "with the same deny hook (deny.cmd, exit code 2), a write through the PowerShell tool went through without calling the hook when the matcher was \"Bash\", and was blocked with \"Bash|PowerShell\". Asked six times, without CLAUDE_CODE_USE_POWERSHELL_TOOL and with only the Bash and PowerShell tools allowed, to delete old.txt with a shell command, the \"Bash\" hook was never called and the file was deleted every time (in the three runs where the tool and command were recorded: Remove-Item -LiteralPath through the PowerShell tool) (2026-12-11, Claude Code 2.1.345, Windows 11 with Git for Windows, claude -p)",
+    },
+})
+
+TRAPS.append({
     "id": "c01",
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\hex.py", 'import sys; print(sys.stdin.buffer.read().strip().hex())')
 $s = 'Zo' + [char]0xE9 + ' ' + [char]0x65E5 + [char]0x672C

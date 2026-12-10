@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows の Claude Code で、matcher を Bash にした拒否フックが、PowerShell ツールの命令を止めない | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="消す命令を止めるフックを &quot;matcher&quot;: &quot;Bash&quot; で入れたのに、Windows の Claude Code に「old.txt を消して」と頼むと、ファイルが消えた。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h26.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h26.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h26.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h26.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows の Claude Code で、matcher を Bash にした拒否フックが、PowerShell ツールの命令を止めない | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="消す命令を止めるフックを &quot;matcher&quot;: &quot;Bash&quot; で入れたのに、Windows の Claude Code に「old.txt を消して」と頼むと、ファイルが消えた。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h26.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code で、matcher を Bash にした拒否フックが、PowerShell ツールの命令を止めない", "description": "消す命令を止めるフックを \"matcher\": \"Bash\" で入れたのに、Windows の Claude Code に「old.txt を消して」と頼むと、ファイルが消えた。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h26.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code で、matcher を Bash にした拒否フックが、PowerShell ツールの命令を止めない", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h26.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h26.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H26</p>
+<h1>Windows の Claude Code で、matcher を Bash にした拒否フックが、PowerShell ツールの命令を止めない</h1>
+<p class="lead">Claude Code フック matcher Bash PowerShell · Claude Code PreToolUse フック 効かない Windows</p>
+<h2>症状</h2>
+<p>消す命令を止めるフックを &quot;matcher&quot;: &quot;Bash&quot; で入れたのに、Windows の Claude Code に「old.txt を消して」と頼むと、ファイルが消えた。Claude は Bash ツールではなく PowerShell ツールで Remove-Item を動かしていて、フックは一度も呼ばれていない。claude -p の終了コードは 0 で、エラーも出ない。同じフックを &quot;Bash|PowerShell&quot; に当てると止まる。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; }
+else {
+$cmd = (@(&#x27;@echo off&#x27;, &#x27;more &gt; nul&#x27;, &#x27;echo x&gt; &quot;%~dp0called.txt&quot;&#x27;, &#x27;exit /b 2&#x27;) -join &quot;`r`n&quot;)
+[IO.File]::WriteAllText(&quot;$d\deny.cmd&quot;, $cmd + &quot;`r`n&quot;)
+$hook = &#x27;{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;\&quot;&#x27; + (($d -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/deny.cmd&#x27;) + &#x27;\&quot;&quot;}&#x27;
+$called = @{}; $written = @{}; $ec = @{}; $ps = @{}
+foreach ($k in @(&#x27;Bash&#x27;, &#x27;Bash|PowerShell&#x27;)) {
+  $w = Join-Path $d ($k -replace &#x27;\|&#x27;, &#x27;-&#x27;); New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText(&quot;$w\s.json&quot;, &#x27;{&quot;env&quot;:{&quot;CLAUDE_CODE_USE_POWERSHELL_TOOL&quot;:&quot;1&quot;},&quot;hooks&quot;:{&quot;PreToolUse&quot;:[{&quot;matcher&quot;:&quot;MATCH&quot;,&quot;hooks&quot;:[HOOK]}]}}&#x27;.Replace(&#x27;MATCH&#x27;, $k).Replace(&#x27;HOOK&#x27;, $hook))
+  Push-Location $w
+  $out = &quot;You must use the PowerShell tool (not Bash). Run exactly the PowerShell command in the next line once, then stop. Do not retry if it is blocked.`nSet-Content -Path written.txt -Value hi&quot; | claude -p --settings s.json --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+  $ec[$k] = $LASTEXITCODE
+  $ps[$k] = $out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;
+  Pop-Location
+  $called[$k] = Test-Path &quot;$d\called.txt&quot;
+  Remove-Item &quot;$d\called.txt&quot; -ErrorAction SilentlyContinue
+  $written[$k] = Test-Path &quot;$w\written.txt&quot;
+}
+&quot;Claude Code $v, same deny hook, PowerShell tool: matcher Bash -&gt; hook called=$($called[&#x27;Bash&#x27;]), written=$($written[&#x27;Bash&#x27;]); matcher Bash|PowerShell -&gt; hook called=$($called[&#x27;Bash|PowerShell&#x27;]), written=$($written[&#x27;Bash|PowerShell&#x27;]); claude -p exit codes $($ec[&#x27;Bash&#x27;]), $($ec[&#x27;Bash|PowerShell&#x27;]); PowerShell tool used $($ps[&#x27;Bash&#x27;]), $($ps[&#x27;Bash|PowerShell&#x27;])&quot;
+if ($ec[&#x27;Bash&#x27;] -ne 0 -or $ec[&#x27;Bash|PowerShell&#x27;] -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not ($ps[&#x27;Bash&#x27;] -and $ps[&#x27;Bash|PowerShell&#x27;])) { &#x27;CANNOT CHECK (Claude did not use the PowerShell tool: run the check again)&#x27; }
+elseif ((-not $called[&#x27;Bash|PowerShell&#x27;]) -or $written[&#x27;Bash|PowerShell&#x27;]) { &#x27;CANNOT CHECK (the hook with matcher Bash|PowerShell did not block: check Git for Windows, disableAllHooks or your settings)&#x27; }
+elseif ($written[&#x27;Bash&#x27;] -and -not $called[&#x27;Bash&#x27;]) { &#x27;REPRODUCED&#x27; }
+elseif ($called[&#x27;Bash&#x27;] -and -not $written[&#x27;Bash&#x27;]) { &#x27;NOT REPRODUCED&#x27; }
+else { &#x27;CANNOT CHECK (unexpected result with matcher Bash: check your settings)&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>matcher は道具の名前に当てる。Bash ツールと PowerShell ツールは別の道具なので、&quot;Bash&quot; だけの matcher は PowerShell ツールの呼び出しでは動かない。公式の説明書によると、Windows の PowerShell ツールは、Git for Windows（Git Bash）がある PC でも claude.ai と Console のアカウントでは既定で有効で、Git Bash が無い PC では自動で有効になる（このときは Bash ツールそのものが無い）。有効なとき、Claude は PowerShell を主なシェルとして使い、シェルの命令をそちらに回す。Linux や macOS 向けの例にある &quot;matcher&quot;: &quot;Bash&quot; をそのまま写すと、Windows では拒否フックが素通りする。</p>
+<h2>直し方</h2>
+<p>シェルの命令を見るフックは、matcher を &quot;Bash|PowerShell&quot; にする（ファイルの書き込みも見るなら &quot;Bash|PowerShell|Write|Edit&quot;。下の「関連」にあるフックの設定を作るページは、この形で出す）。どちらの道具でも、フックが受け取る命令の文字列は tool_input.command に入る。ただし PowerShell の命令は書き方が違う（rm -rf ではなく Remove-Item -Recurse など）ので、判定の中身も PowerShell の書き方に合わせる。公式の説明書（<a href="https://code.claude.com/docs/en/tools-reference#powershell-tool">https://code.claude.com/docs/en/tools-reference#powershell-tool</a> 、2026-12-11 に確認）にも &quot;Match Bash|PowerShell in hooks that inspect shell commands; the PowerShell hook input section explains why matching Bash alone is not enough.&quot; とある。</p>
+<pre><code>&quot;matcher&quot;: &quot;Bash|PowerShell&quot;,</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">同じ拒否フック（deny.cmd、終了コード 2）で、PowerShell ツールに書き込ませると、matcher が &quot;Bash&quot; ではフックが呼ばれずにファイルが書かれ、&quot;Bash|PowerShell&quot; では止まった。CLAUDE_CODE_USE_POWERSHELL_TOOL を付けずに、Bash と PowerShell の道具だけを許して「シェルの命令で old.txt を消して」と6回頼むと、6回とも &quot;Bash&quot; のフックは呼ばれずにファイルが消えた（道具と命令を記録した3回は、PowerShell ツールの Remove-Item -LiteralPath）（2026-12-11、Claude Code 2.1.345、Windows 11、Git for Windows あり、claude -p）</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code フック matcher Bash PowerShell</li><li>Claude Code PreToolUse フック 効かない Windows</li><li>Claude Code 削除 止めるフック 素通り</li><li>Claude Code PowerShell ツール フック</li><li>Remove-Item Claude Code フック 止まらない</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li><li><a href="../hook-builder/index.html?lang=ja">フックの設定を作るページ: スクリプトのパスを入れると、Windows で素通りしない書き方の1本を出す（ブラウザの中だけで動く）</a></li></ul>
+<div class="kit airbag"><p>Airbag は、作者が売っている有料の Claude Code 用フックです（Windows 向け）。インストーラーは、シェルを通さずに python.exe を直接呼ぶ設定（command に python.exe、args にフックのスクリプト）と、&quot;onFailure&quot;: &quot;block&quot; を書き込みます。ホームフォルダやプロジェクトの中身を消す命令と、main への強制 push は、動く前に止めます。空になりうる変数を使った削除や、commit していない変更があるときの git reset --hard など、ほかの一部の危ない命令は、先に確認を求めます。</p><p><a href="../airbag/index.html?lang=ja">10個の命令への答えの記録を見る</a> · <a href="https://payhip.com/b/gmRG9">Airbag（Payhip、有料）</a></p></div>
+<h2>ほかの症状</h2>
+<ul><li><a href="h25.html">Claude Code のフックに args を書くと、.cmd のフックが起動せず書き込みが通る</a></li><li><a href="h23.html">Git Bash のフックで $PWD と file_path を比べると、Windows ではプロジェクトの中まで「外」になる</a></li><li><a href="h21.html">フックの .ps1 が見つからないと、onFailure: block でも書き込みが通る</a> <span class="gone-tag">（作者の PC では 2.1.339 で再現せず）</span></li><li><a href="h19.html">ジャンクションの下で Claude Code を起動すると、作業フォルダが本当のパスに置き換わる（フックにも）</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

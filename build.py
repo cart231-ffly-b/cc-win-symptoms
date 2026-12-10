@@ -34,13 +34,13 @@ EXTRAS = ROOT / "extras"
 EXTRA_PAGES = ("quiz/index.html", "airbag/index.html", "agent-win-doctor/index.html", "team/index.html",
                "hook-builder/index.html")
 # Symptom pages whose fix is the way a hook entry is written: their related list links /hook-builder/.
-HB_PAGES = ("h01", "h02", "h05", "h17", "h25")
+HB_PAGES = ("h01", "h02", "h05", "h17", "h25", "h26")
 # Symptom pages that agent-win-doctor cites as proof, and the rule that finds the same setting.
 # tests/test_extras.py checks this against the published agent_win_doctor.py.
 AWD_RULES = {"h01": "AWD103", "h02": "AWD102", "h03": "AWD105", "h04": "AWD110", "h05": "AWD101",
              "h17": "AWD107", "h21": "AWD106", "h25": "AWD104"}
 # Pages that get the Airbag line: a guard hook that lets the call through or never starts.
-AIRBAG_PAGES = ("h01", "h02", "h05", "h21", "h25")
+AIRBAG_PAGES = ("h01", "h02", "h05", "h21", "h25", "h26")
 AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: the quiz and the demo show "coming soon".
 # Japanese pages that link to /team/ (extras/team, the guide for people who bring these tools to a team; it is in
 # Japanese only). The same 7 symptoms /team/ links to. A line in the related list, not a box, so a page keeps at
@@ -52,7 +52,7 @@ BASE = "https://cart231-ffly-b.github.io/cc-win-symptoms/"
 DOCTOR_COMMAND = f"irm {BASE}doctor.ps1 | iex"
 DOCTOR_VERSION = "1.0.0"
 DOCTOR_GUID = "ee622f86-f1db-44e3-836c-aa9fa81cda6d"
-DOCTOR_DESCRIPTION = "Checks which of 41 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC."
+DOCTOR_DESCRIPTION = "Checks which of 42 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC."
 INDEXNOW_KEY = "5e01d4778f176e4b4d7c7fbda4d1fbcd"
 TRAPS_REPO = "https://github.com/cart231-ffly-b/claude-code-windows-traps"
 ZENN_AUTHOR = "https://zenn.dev/kamijo_aoto"
@@ -91,7 +91,7 @@ GUIDES = {
 
 HOOK_GROUPS = (
     ("起動しない", ("h03", "h05", "h17", "h21", "h25")),
-    ("拒否が通らない", ("h01", "h02", "h04")),
+    ("拒否が通らない", ("h01", "h02", "h04", "h26")),
     ("パス判定がずれる", ("h19", "h23")),
 )
 ENCODING_GROUPS = (
@@ -155,7 +155,7 @@ LINKS = {
 T = {
     "ja": {
         "site": "Windows で Claude Code が黙って壊れるとき",
-        "index_title": "Windows で Claude Code が黙って壊れるとき — フック・PowerShell・Codex CLI の41症状と直し方",
+        "index_title": "Windows で Claude Code が黙って壊れるとき — フック・PowerShell・Codex CLI の42症状と直し方",
         "index_description": f"Windows で起きる Claude Code、PowerShell、Codex CLI の{len(TRAPS)}件の症状を掲載。"
                              "症状ごとに30秒で確かめるコードと直し方を紹介します。",
         "lead": "エラーは出ないのに、結果だけが違う。Windows で起きる Claude Code のフックの素通りや、PowerShell・Codex CLI の文字化けなどの症状に、確かめ方・原因・直し方を添えました。どれも作者の PC で実際に起きたものです。",
@@ -196,7 +196,7 @@ T = {
     },
     "en": {
         "site": "When Claude Code breaks silently on Windows",
-        "index_title": "When Claude Code breaks silently on Windows — 41 hook, PowerShell and Codex CLI symptoms and fixes",
+        "index_title": "When Claude Code breaks silently on Windows — 42 hook, PowerShell and Codex CLI symptoms and fixes",
         "index_description": f"Explore {len(TRAPS)} Windows symptoms across Claude Code, PowerShell and Codex CLI. "
                              "Find 30-second check scripts and fixes organized by symptom.",
         "lead": "No error, just a wrong result. Each page takes one symptom you meet when running Claude Code or scripts unattended on Windows: a 30-second check, the cause and the fix. Every one happened on the author's machine.",

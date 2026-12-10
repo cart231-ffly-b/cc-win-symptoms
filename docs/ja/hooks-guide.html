@@ -38,6 +38,7 @@
 <tr><td><a href="h01.html">Claude Code の PreToolUse フックが、タイムアウト（時間切れ）になると書き込みを止めずに通す</a></td><td>書き込みを拒否するフックを入れてあるのに、ファイルが書かれた。画面にも結果の JSON にもエラーや警告は出ない。フックの答えが時間制限より遅れたときだけ起きる。</td></tr>
 <tr><td><a href="h02.html">PowerShell のフックを -Command で呼ぶと、Claude Code の拒否が素通りする</a></td><td>exit 2 で拒否する PowerShell スクリプトをフックにしたのに、書き込みが通る。スクリプトを手で動かすと確かに 2 を返す。</td></tr>
 <tr><td><a href="h04.html">Python で書いた Claude Code の拒否フックが、日本語のフォルダでだけ書き込みを通す</a></td><td>書き込みを全部拒否するフックを Python で書いた。英数字のフォルダでは止まるのに、名前が日本語のフォルダへの書き込みは通る。エラーも警告も出ない。</td></tr>
+<tr><td><a href="h26.html">Windows の Claude Code で、matcher を Bash にした拒否フックが、PowerShell ツールの命令を止めない</a></td><td>消す命令を止めるフックを &quot;matcher&quot;: &quot;Bash&quot; で入れたのに、Windows の Claude Code に「old.txt を消して」と頼むと、ファイルが消えた。Claude は Bash ツールではなく PowerShell ツールで Remove-Item を動かしていて、フックは一度も呼ばれていない。claude -p の終了コードは 0 で、エラーも出ない。同じフックを &quot;Bash|PowerShell&quot; に当てると止まる。</td></tr>
 </tbody>
 </table></div>
 <h2>パス判定がずれる</h2>
