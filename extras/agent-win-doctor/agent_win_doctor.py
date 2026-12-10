@@ -4,7 +4,7 @@
 It reads settings files and the hook scripts they point to. It never runs them, never
 uses the network, and hides values that look like secrets. Standard library only (Python 3.11+).
 
-    python agent_win_doctor.py [PROJECT_DIR] [--home | --home-dir DIR] [--json] [--fail-on LEVEL]
+    python agent_win_doctor.py [PROJECT_DIR] [--home | --home-dir DIR] [--json] [--fail-on LEVEL] [--lang ja]
 
 Copyright (c) 2026 Kamijo Aoto. MIT License: the full text is LICENSE in the zip and
 https://cart231-ffly-b.github.io/cc-win-symptoms/agent-win-doctor/LICENSE.txt
@@ -16,6 +16,7 @@ import json
 import re
 import sys
 import textwrap
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,7 +25,7 @@ try:
 except ModuleNotFoundError:  # Python 3.10 and older: Codex config.toml is skipped
     tomllib = None
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 SYMPTOMS = "https://cart231-ffly-b.github.io/cc-win-symptoms/en/"
 QUIZ = "https://cart231-ffly-b.github.io/cc-win-symptoms/quiz/"
@@ -35,6 +36,15 @@ CLAUDE_SETTINGS_DOCS = "https://code.claude.com/docs/en/settings"
 
 # The one line printed at the end of the text report. --no-footer hides it.
 FOOTER = "Paid tool by the same author: Airbag, a delete guard for Claude Code on Windows. https://payhip.com/b/gmRG9"
+FOOTER_JA = "同じ作者の有料の道具: Airbag（Windows の Claude Code で、消す命令を動く前に止めるフック）。https://payhip.com/b/gmRG9"
+
+# --lang ja links to the Japanese version of a page where one exists.
+SYMPTOMS_JA = "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/"
+JA_URLS = {
+    CLAUDE_HOOKS_DOCS: "https://code.claude.com/docs/ja/hooks",
+    CLAUDE_SETTINGS_DOCS: "https://code.claude.com/docs/ja/settings",
+    QUIZ: QUIZ + "index.html?lang=ja",
+}
 
 LEVELS = ("HIGH", "MEDIUM", "LOW", "INFO")
 WEIGHT = {"HIGH": 25, "MEDIUM": 10, "LOW": 3, "INFO": 0}
@@ -213,6 +223,173 @@ RULES = {r.id: r for r in [
          "Codex configuration reference.", "https://developers.openai.com/codex/config-reference"),
 ]}
 
+# --lang ja: the same rules in Japanese (title, why, fix, proof). The wording follows the Japanese symptom
+# pages. Versions and dates must match the English text; a test compares them.
+JA_RULES = {
+    "AWD001": ("設定ファイルを読めない・解釈できないので、確かめていない",
+               "解釈できない設定ファイルは、それを読む道具に無視されるか、はねられることがある。",
+               "「見つけた値」に出た問題を直してから、もう一度確かめる。",
+               "-"),
+    "AWD100": ("PreToolUse のフックが無い: 実行の前に命令を確かめる物が無い",
+               "PreToolUse のフックが無いと、何が動くかは、許可の決まりと、あなたが答える確認だけで決まる。",
+               'エージェントにシェルの命令を無人で任せるなら、Bash と PowerShell 用の PreToolUse のフックを '
+               '"onFailure": "block" 付きで入れる。',
+               "Claude Code のフックの説明書。"),
+    "AWD101": ("フックのパスが \\ 区切りで、フックが起動せず、呼び出しが通る",
+               "Windows で Git for Windows が入っていると、Claude Code はフックのコマンドを Git Bash で動かす。"
+               "Bash は引用符の外の \\ を消すので、パスが変わり、フックは終了コード 127 で終わる。この失敗では止まらない。",
+               'パスは / 区切りで書き、全体を " で囲む（JSON の中では \\"）: "command": "\\"C:/Users/me/hooks/deny.cmd\\""。'
+               '"onFailure": "block" も付ける。',
+               "Claude Code 2.1.330 で再現し（2026-11-24）、2.1.339 でも再現した（2026-12-08）。"),
+    "AWD102": ("PowerShell のフックを -Command で動かしている: exit 2 が 1 になって届く",
+               "Windows PowerShell 5.1 は、-Command で動かしたスクリプト（-File が無いときも同じ）の exit 2 を、"
+               "終了コード 1 に変える。1 では止まらないので、スクリプトの拒否が消える。",
+               'スクリプトは -File で呼ぶ: powershell -NoProfile -ExecutionPolicy Bypass -File "C:/hooks/deny.ps1"。'
+               '"onFailure": "block" も付ける。',
+               "Claude Code 2.1.304 で再現し（2026-10）、2.1.339 でも再現した（2026-12-08）。"),
+    "AWD103": ('PreToolUse のフックに "onFailure": "block" が無い',
+               "既定では、フックが時間切れになる・落ちる・起動できないと、呼び出しはそのまま進む。"
+               "止めるためのフックなら、失敗するたびに黙って通る。",
+               '"onFailure": "block" を付ける（Claude Code 2.1.295 以降）。付けると、動かないフックはすべての呼び出しを'
+               "止めるので、付けたあとに1回試す。",
+               "15 秒かかるフックに 3 秒の時間制限を付けると書き込みが通り、onFailure: block を付けると止まった"
+               "（Claude Code 2.1.339 で確かめ直した。2026-12-08）。"),
+    "AWD104": ('"args" 付きのフックが .cmd/.bat を指していて、起動しない',
+               '"args" があると、Claude Code はシェルを通さずにコマンドを直接起動する。公式のフックの説明書によると、'
+               "Windows ではこの形に .exe のような本物の実行ファイルが要り、.cmd や .bat（npx・npm・eslint など）は"
+               "この形では起動できない。onFailure: block が無いと、呼び出しは通る。",
+               '"args" を外し、" で囲んだ / 区切りのパスを "command" に書く（シェルを通す形）。'
+               '"onFailure": "block" を付ける。',
+               "Claude Code 2.1.336（2026-12-04）、2.1.337（2026-12-06）、2.1.339（2026-12-08）で再現した。"),
+    "AWD105": ("disableAllHooks が true: フックが1つも動かない",
+               "disableAllHooks が true だと、止めるためのフックも含めて、すべてのフックが飛ばされる。"
+               "onFailure: block を付けていても同じ。",
+               "その行を消すか、false にする。1回だけフックを外して動かしたいなら、ファイルに書かずに、"
+               "コマンドの --settings で渡す。",
+               "onFailure: block 付きの拒否のフックが一度も呼ばれず、書き込みが通った"
+               "（Claude Code 2.1.304、2026-10-20 から 22）。"),
+    "AWD106": ("フックが指すスクリプトが無い",
+               "スクリプトが無いフックは失敗する。onFailure: block が無いと、呼び出しは進む。-File に渡した .ps1 が"
+               "無いときは、Claude Code 2.1.337 まで、onFailure: block を付けていても書き込みが通った。",
+               'パスを直すか、フックを外す。止めるためのフックには "onFailure": "block" を付けたままにする。',
+               ".ps1 が無いとき: Claude Code 2.1.330 と 2.1.337 では通り、2.1.339 では onFailure: block で止まった"
+               "（2026-12-08）。onFailure が無いと、2.1.339 でも通った。"),
+    "AWD107": ("PreToolUse のフックがプロジェクトの設定にしか無い",
+               "プロジェクトの .claude/settings.json のフックは、リポジトリのサブフォルダで Claude Code を起動したときに"
+               "動かなかった。",
+               "必ず動かしたいフックはユーザーの設定（~/.claude/settings.json）に入れるか、Claude Code をいつも"
+               "リポジトリの直下で起動する。",
+               "Claude Code 2.1.330 で再現した（2026-11-25）。"),
+    "AWD108": ("PowerShell のフックが引用符で囲んだパスで始まり、& が無い",
+               '"shell": "powershell" のとき、引用符で囲んだパスだけの行は命令ではなく文字列になる。PowerShell はそれを'
+               "表示して 0 で終わるので、フックはすべてを通す（onFailure: block を付けていても）。囲んだパスの後ろに"
+               "言葉が続くと構文エラーになり、onFailure が block でなければ通る。",
+               "囲んだパスの前に & を付ける: \"command\": \"& 'C:/hooks/deny.ps1'\"。または powershell.exe -File で呼ぶ。",
+               "PowerShell の言語の決まり。フックを同じ形で動かす codex-cli 0.161.0 と 0.174.0-alpha.17 で測った"
+               "（2026-12-06）。Claude Code では測っていない。"),
+    "AWD109": ("PowerShell のフックが標準入力を文字として読み、$ErrorActionPreference = 'Stop' が無い",
+               "[Console]::In は、フックの JSON をコンソールのコードページで解く。名前に ASCII 以外の文字（日本語など）が"
+               "あるフォルダでは JSON の解釈に失敗することがあり、Windows PowerShell はそのまま先へ進んで、スクリプトは"
+               " 0 で終わる。onFailure: block を付けていても、呼び出しは通る。",
+               "スクリプトの最初に $ErrorActionPreference = 'Stop' を書き、標準入力はバイト列で読む: "
+               "[Console]::OpenStandardInput() を MemoryStream に写し、[Text.Encoding]::UTF8 で解く。",
+               "日本語の名前のフォルダで、Codex CLI 0.174.0-alpha.17 を使って測った（2026-12-07）。スクリプトの動きは、"
+               "どの道具が起動しても同じ。Claude Code の下では動かしていない。"),
+    "AWD110": ("Python のフックが標準入力を文字として読む（日本語の Windows では cp932）",
+               "UTF-8 モードでなければ、Windows の Python はパイプの標準入力を ANSI コードページ（日本語の PC では cp932、"
+               "ほかの多くでは cp1252）で読む。一方、フックへの入力は UTF-8。名前に日本語などがあるフォルダでは"
+               " json.load が失敗することがあり、失敗したフックは既定では止めない。",
+               "バイト列で読んで UTF-8 で解く: json.loads(sys.stdin.buffer.read().decode('utf-8'))。"
+               '"onFailure": "block" を付ける。',
+               "Claude Code 2.1.310 は、日本語の名前のフォルダで書き込みを通した（2026-10-24）。Codex CLI でも同じ"
+               "（2026-12-06）。"),
+    "AWD121": ("ダウンロードしたコードをそのまま実行している",
+               "ダウンロードした中身を、そのままシェルに流している（curl | sh、iwr | iex）。サーバーが返した物が、毎回、"
+               "読まれないまま PC で動く。",
+               "一度ダウンロードして中身を読み、版かハッシュで固定し、手元の写しを動かす。",
+               "-"),
+    "AWD122": ("フックかステータスラインが、取り消せない命令（消す、git push --force など）を動かす",
+               "フックとステータスラインは、聞かずに動く。作者の Windows での試験では、Remove-Item -Recurse -Force、"
+               "Git Bash の rm -rf、rd /s /q で消したフォルダは、ごみ箱に入らなかった。",
+               "取り消せない手順はフックの外に出すか、決まったフォルダに限り、写しで試す。",
+               "Windows 11 でのごみ箱の試験（2026-12-05、12-06、12-08）。"),
+    "AWD201": ("許可の決まりが、シェルの命令をすべて確認なしで動かす",
+               "Bash か PowerShell の道具全体を許可すると、消す命令や git push --force も含めて、どんな命令も"
+               "確認なしで動く。",
+               '要る命令だけを許可する。例: "Bash(npm test:*)"。',
+               "Claude Code の設定の説明書。"),
+    "AWD202": ("許可の決まりが、取り消せない命令（消す、git push --force など）を前もって許している",
+               "この決まりがあると、この命令は確認なしで動くので、パスやブランチの間違いに、動く前に気づけない。"
+               "作者の Windows での試験では、消したフォルダはごみ箱に入らなかった。",
+               'その決まりを外すか、"ask" に移す。',
+               "Windows 11 でのごみ箱の試験（2026-12-05、12-06、12-08）。"),
+    "AWD203": ("defaultMode が bypassPermissions",
+               "新しい会話は、毎回、許可の確認がオフの状態で始まる。公式の設定の説明書によると、この値はプロジェクトと"
+               "ローカルの設定からは効かず、ユーザーか管理者の設定からだけ効く。",
+               "消して、要る1回だけ --permission-mode で渡す。",
+               "Claude Code の設定の説明書。"),
+    "AWD204": ("enableAllProjectMcpServers が true",
+               "公式の設定の説明書によると、プロジェクトの .mcp.json にあるサーバーを、確認なしですべて承認する設定。"
+               "取ってきたリポジトリが、自分の MCP サーバーをあなたの PC で起動できる。",
+               "消して、サーバーを1つずつ承認するか、enabledMcpjsonServers に並べる。",
+               "Claude Code の設定の説明書。"),
+    "AWD301": ("MCP サーバーが、版を固定しないパッケージを動かしている",
+               "正確な版を指定しない npx/uvx は、サーバーが起動するたびに、そのときレジストリが返す版を動かす。新しい版や"
+               "乗っ取られた版が、気づかないうちに PC で動く（-y はインストールの確認も飛ばす）。",
+               '版を固定する: "args": ["-y", "some-server@1.4.2"]（uvx なら some-server==1.4.2）。',
+               "-"),
+    "AWD302": ("設定ファイルに秘密の値がそのまま書いてある",
+               "値がトークンかパスワードに見える。.mcp.json のようなプロジェクトのファイルは commit される物なので、"
+               "リポジトリと一緒に漏れる。値はここには出さない。",
+               'その秘密を無効にするか取り替えてから、環境変数を参照する形にする: "${MY_TOKEN}"。',
+               "-"),
+    "AWD303": ("離れた MCP サーバーと http:// で話している",
+               "やり取りも、ヘッダーのトークンも、暗号化されずに流れる。",
+               "https:// にするか、http:// は localhost だけにする。",
+               "-"),
+    "AWD401": ("hooks.json の先頭に UTF-8 の BOM がある: Codex が中のフックをすべて無視する",
+               'Codex は BOM を JSON の誤り（"expected value at line 1 column 1"）として読み、ファイルごと飛ばし、'
+               "それでも 0 で終わる。Windows PowerShell 5.1 の Set-Content -Encoding UTF8 と Out-File は、この BOM を付ける。",
+               'hooks.json を BOM なしの UTF-8 で保存する。例: [IO.File]::WriteAllText("$PWD\\.codex\\hooks.json", $json)。',
+               "codex-cli 0.161.0 と 0.174.0-alpha.17 で測った（2026-12-06）。"),
+    "AWD402": ("Codex のフックが引用符で囲んだパスだけ: PowerShell が表示して、呼び出しを通す",
+               "Windows の Codex は、フックのコマンドを PowerShell で動かす。囲んだパスだけの行は文字列なので、"
+               "フックは何も起動せずに 0 で終わる。onFailure: block を付けていても同じ。",
+               '& で始める: "command": "& \\"C:/hooks/block.cmd\\""。またはプログラムの名前を書く: py -3 "C:/hooks/block.py"。',
+               "codex-cli 0.161.0 と 0.174.0-alpha.17 で測った（2026-12-06）。"),
+    "AWD403": ("Codex のフックが引用符で囲んだプログラムのパスで始まり、& が無い",
+               'PowerShell では "C:/.../python.exe" "C:/.../block.py" は文字列が2つ並んだだけで、構文エラー（終了コード 1）'
+               "になる。onFailure: block が無いと呼び出しは通り、あると毎回止まって、フックは一度も動かない。",
+               '先頭に & を付ける: & "C:/.../python.exe" "C:/.../block.py"。',
+               "codex-cli 0.161.0 と 0.174.0-alpha.17 で測った（2026-12-06）。"),
+    "AWD404": ("Codex のフックが ; exit $LASTEXITCODE で終わる",
+               "プログラムが起動しないと（パスの間違い、実行ポリシー）、$LASTEXITCODE は空で、フックは 0 で終わる。"
+               "onFailure: block を付けていても、呼び出しは通る。0.174.0 からは Codex 自身が exit 2 をそのまま渡すので、"
+               "この行は要らない。",
+               "Codex を 0.174.0 以降に上げて、; exit $LASTEXITCODE を外す。",
+               "codex-cli 0.174.0-alpha.17 で測った（2026-12-06）。この版のフックを動かす部分のソースは、0.174.0 の"
+               "リリースと同じ（openai/codex PR #64013）。0.174.0 のリリースそのものは動かしていない。"),
+    "AWD405": ('Codex の PreToolUse のフックに "onFailure": "block" が無い',
+               "既定では、フックが失敗しても、命令はそのまま動く。onFailure は Codex 0.173.0 で入った（0.161.0 は無視した）。",
+               '"onFailure": "block" を付け、付けたあとに命令を1回試す。',
+               "codex-cli 0.174.0-alpha.17 で測った（2026-12-06）。"),
+    "AWD406": ('Codex が approval_policy = "never" と danger-full-access で動く',
+               "命令が、承認の確認も、サンドボックスも無しで動く。",
+               'sandbox_mode = "workspace-write" にするか、approval_policy = "on-request" のままにする。',
+               "Codex の設定の説明書。"),
+}
+
+# Notes attached to single findings, in Japanese.
+JA_NOTES = {
+    "onFailure: block is set, so every call is blocked instead": "onFailure: block があるので、通る代わりに毎回止まる",
+    "onFailure: block is set, so every call is blocked and the hook never runs":
+        "onFailure: block があるので、毎回止まり、フックは一度も動かない",
+    "onFailure: block is set, so it still blocks, but Claude gets a hook error instead of your reason":
+        "onFailure: block があるので止まりはするが、Claude に届くのは、あなたの理由ではなくフックのエラー",
+    "ignored in project and local settings (per the docs)": "プロジェクトとローカルの設定では効かない（説明書による）",
+    "user settings were not checked (use --home)": "ユーザーの設定は確かめていない（--home を付ける）",
+}
+
 
 @dataclass
 class Finding:
@@ -312,7 +489,7 @@ PROJECT_VARS = ("${CLAUDE_PROJECT_DIR}", "$CLAUDE_PROJECT_DIR", "%CLAUDE_PROJECT
 
 def path_candidates(raw: str, quoted: bool) -> list[str]:
     """Ways to read one script mention, most likely first. A quoted string can hold a whole command
-    ("& C:/h/g.ps1", "python C:/h/g.py") or a path with spaces ("C:/Users/John Doe/g.py")."""
+    ("& C:/h/g.ps1", "python C:/h/g.py") or a path with spaces ("C:/Users/me/My Hooks/g.py")."""
     s = re.sub(r"^[&.]\s+", "", raw.strip())  # PowerShell call operator
     if not quoted or not re.search(r"\s", s):
         return [s]
@@ -886,45 +1063,120 @@ def wrap(label: str, text: str) -> list[str]:
                          break_long_words=False, break_on_hyphens=False) or [head]
 
 
-def render(scan: Scan, footer: bool = True) -> str:
+def cols(text: str) -> int:
+    """Width on a console: Japanese and other wide characters take two columns."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+NO_LINE_START = set("。、）」』：")
+NO_LINE_END = set("（「『")
+
+
+def wrap_cols(label: str, text: str, width: int = 100) -> list[str]:
+    """wrap() for Japanese: breaks between characters, counts wide characters as two columns."""
+    head = "   " + label + " " * max(1, 12 - cols(label))
+    indent = " " * cols(head)
+    lines, cur, used, fresh = [], head, cols(head), True
+    for tok in re.findall(r"[!-~]+|\s+|[^\s!-~]", text):
+        if tok.isspace():
+            if not fresh:  # keep the spaces as they are: a path can hold two in a row
+                cur, used = cur + tok, used + len(tok)
+            continue
+        if not fresh and used + cols(tok) > width and tok not in NO_LINE_START and cur[-1] not in NO_LINE_END:
+            lines.append(cur.rstrip())
+            cur, used, fresh = indent, len(indent), True
+        cur, used, fresh = cur + tok, used + cols(tok), False
+    lines.append(cur.rstrip())
+    return lines
+
+
+TEXT = {
+    "en": {
+        "intro": "agent-win-doctor {v} - static check of Claude Code, Codex CLI and MCP settings on Windows",
+        "nothing": "Nothing was run and nothing was sent. Values that look like secrets are hidden.",
+        "folder": "Folder: {root}",
+        "none_found": ["No settings found. Looked for .claude/settings.json, .claude/settings.local.json, .mcp.json,",
+                       ".codex/config.toml and .codex/hooks.json (add --home to check your user settings too)."],
+        "files": "Files:",
+        "score": "Score: {score}/100 ({grade})",
+        "no_problems": "No problems found by the static rules.",
+        "labels": {"file": "File:", "found": "Found:", "note": "Note:", "why": "Why:", "fix": "Fix:", "proof": "Proof:"},
+        "reproduce": "To reproduce the hook problems on your own PC, see " + SYMPTOMS,
+        "scope": {},
+        "grade": {},
+        "footer": FOOTER,
+    },
+    "ja": {
+        "intro": "agent-win-doctor {v} - Windows の Claude Code・Codex CLI・MCP の設定を、読むだけで点検する",
+        "nothing": "何も実行せず、何も送っていない。秘密らしい値は隠してある。",
+        "folder": "フォルダ: {root}",
+        "none_found": ["設定が見つからなかった。探したのは .claude/settings.json、.claude/settings.local.json、.mcp.json、",
+                       ".codex/config.toml、.codex/hooks.json（ユーザーの設定も見るなら --home を付ける）。"],
+        "files": "ファイル:",
+        "score": "点数: {score}/100（{grade}）",
+        "no_problems": "決まりに当たる問題は見つからなかった。",
+        "labels": {"file": "ファイル:", "found": "見つけた値:", "note": "補足:", "why": "理由:", "fix": "直し方:",
+                   "proof": "根拠:"},
+        "reproduce": "フックの症状を自分の PC で再現するには: " + SYMPTOMS_JA,
+        "scope": {"project": "プロジェクト", "local": "ローカル", "user": "ユーザー"},
+        "grade": {"good": "良い", "fair": "まずまず", "risky": "危うい", "dangerous": "危険"},
+        "footer": FOOTER_JA,
+    },
+}
+
+
+def localize(f: dict, lang: str) -> dict:
+    """One finding of as_dict() in the given language."""
+    if lang != "ja":
+        return f
+    title, why, fix, proof = JA_RULES[f["rule"]]
+    url = f["url"]
+    url = SYMPTOMS_JA + url[len(SYMPTOMS):] if url.startswith(SYMPTOMS) else JA_URLS.get(url, url)
+    note = f["note"]
+    note = "一致: " + note[len("matched: "):] if note.startswith("matched: ") else JA_NOTES.get(note, note)
+    return {**f, "title": title, "why": why, "fix": fix, "proof": proof, "url": url, "note": note}
+
+
+def render(scan: Scan, footer: bool = True, lang: str = "en") -> str:
+    t = TEXT[lang]
+    fold = wrap_cols if lang == "ja" else wrap
+    label = t["labels"]
     d = as_dict(scan)
-    lines = [f"agent-win-doctor {__version__} - static check of Claude Code, Codex CLI and MCP settings on Windows",
-             "Nothing was run and nothing was sent. Values that look like secrets are hidden.",
-             f"Folder: {scan.root}"]
+    lines = [t["intro"].format(v=__version__), t["nothing"], t["folder"].format(root=scan.root)]
     if not scan.sources:
-        lines += ["No settings found. Looked for .claude/settings.json, .claude/settings.local.json, .mcp.json,",
-                  ".codex/config.toml and .codex/hooks.json (add --home to check your user settings too)."]
+        lines += t["none_found"]
         return "\n".join(lines) + "\n"
-    lines.append("Files:")
+    lines.append(t["files"])
     for f in d["files"]:
-        lines.append(f"  {f['path']:<34} {f['tool']} ({f['scope']})")
+        lines.append(f"  {f['path']:<34} {f['tool']} ({t['scope'].get(f['scope'], f['scope'])})")
     c = d["counts"]
-    lines += ["", f"Score: {d['score']}/100 ({d['grade']})   HIGH {c['HIGH']} | MEDIUM {c['MEDIUM']} | "
-                  f"LOW {c['LOW']} | INFO {c['INFO']}"]
+    lines += ["", t["score"].format(score=d["score"], grade=t["grade"].get(d["grade"], d["grade"]))
+              + f"   HIGH {c['HIGH']} | MEDIUM {c['MEDIUM']} | LOW {c['LOW']} | INFO {c['INFO']}"]
     if not scan.findings:
-        lines.append("No problems found by the static rules.")
-    for n, f in enumerate(d["findings"], 1):
-        lines += ["", f"{n}. [{f['severity']}] {f['rule']} {f['title']}"]
-        lines += wrap("File:", f"{f['file']}  >  {f['where']}")
+        lines.append(t["no_problems"])
+    for n, f in enumerate(localize(f, lang) for f in d["findings"]):
+        lines += ["", f"{n + 1}. [{f['severity']}] {f['rule']} {f['title']}"]
+        lines += fold(label["file"], f"{f['file']}  >  {f['where']}")
         if f["found"]:
-            lines += wrap("Found:", f["found"])
+            lines += fold(label["found"], f["found"])
         if f["note"]:
-            lines += wrap("Note:", f["note"])
-        lines += wrap("Why:", f["why"]) + wrap("Fix:", f["fix"])
+            lines += fold(label["note"], f["note"])
+        lines += fold(label["why"], f["why"]) + fold(label["fix"], f["fix"])
         proof = f["proof"] if f["proof"] != "-" else ""
         if proof or f["url"]:
-            lines += wrap("Proof:", " ".join(x for x in (proof, f["url"]) if x))
+            lines += fold(label["proof"], " ".join(x for x in (proof, f["url"]) if x))
     if any(f["url"].startswith(SYMPTOMS) for f in d["findings"]):
-        lines += ["", "To reproduce the hook problems on your own PC, see " + SYMPTOMS]
+        lines += ["", t["reproduce"]]
     if footer:
-        lines += ["--", FOOTER]
+        lines += ["--", t["footer"]]
     return "\n".join(lines) + "\n"
 
 
-def list_rules() -> str:
+def list_rules(lang: str = "en") -> str:
     out = []
     for r in RULES.values():
-        out.append(f"{r.id}  {r.severity:<6}  {r.tool:<11}  {r.title}")
+        title = JA_RULES[r.id][0] if lang == "ja" else r.title
+        out.append(f"{r.id}  {r.severity:<6}  {r.tool:<11}  {title}")
     return "\n".join(out) + "\n"
 
 
@@ -943,11 +1195,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fail-on", choices=["high", "medium", "low", "never"], default="never",
                     help="exit 1 when a finding at this level or above exists (for CI)")
     ap.add_argument("--no-footer", action="store_true", help="leave out the last line about the author's paid tool")
+    ap.add_argument("--lang", choices=["en", "ja"], default="en",
+                    help="language of the text report and --list-rules (ja: Japanese). --json stays in English")
     ap.add_argument("--list-rules", action="store_true", help="list the rules and exit")
     ap.add_argument("--version", action="version", version=f"agent-win-doctor {__version__}")
     args = ap.parse_args(argv)
     if args.list_rules:
-        sys.stdout.write(list_rules())
+        sys.stdout.write(list_rules(args.lang))
         return 0
     root = Path(args.folder)
     if not root.is_dir():
@@ -961,7 +1215,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         sys.stdout.write(json.dumps(as_dict(scan), indent=2) + "\n")
     else:
-        sys.stdout.write(render(scan, footer=not args.no_footer))
+        sys.stdout.write(render(scan, footer=not args.no_footer, lang=args.lang))
     if args.fail_on != "never":
         limit = LEVELS.index(args.fail_on.upper())
         if any(LEVELS.index(f.severity) <= limit for f in scan.findings):

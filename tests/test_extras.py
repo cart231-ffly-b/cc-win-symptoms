@@ -1,6 +1,8 @@
 """The quiz (extras/quiz) and the Airbag demo (extras/airbag) are published with the site and linked from it."""
 import hashlib
 import json
+import sys
+import types
 import re
 
 import build
@@ -79,7 +81,7 @@ def test_rebuild_keeps_the_extras(tmp_path, monkeypatch):
 def test_agent_win_doctor_page_is_copied_and_linked_from_both_indexes(tmp_path, monkeypatch):
     docs = build_into(tmp_path, monkeypatch)
     source = build.EXTRAS / "agent-win-doctor"
-    names = sorted(p.name for p in source.iterdir())
+    names = sorted(p.name for p in source.iterdir() if p.is_file())  # a stray __pycache__ is not published
     assert "index.html" in names and "SHA256SUMS.txt" in names and "config.js" not in names
     for name in names:
         assert (docs / "agent-win-doctor" / name).read_bytes() == (source / name).read_bytes(), name
@@ -89,3 +91,29 @@ def test_agent_win_doctor_page_is_copied_and_linked_from_both_indexes(tmp_path, 
         assert sha in (source / "index.html").read_text(encoding="utf-8"), name
     for lang in ("ja", "en"):
         assert 'href="../agent-win-doctor/index.html"' in (docs / lang / "index.html").read_text(encoding="utf-8"), lang
+
+
+def published_doctor():
+    # Run the file without importing it, so no __pycache__ is written into extras/ (build.py would copy it).
+    path = build.EXTRAS / "agent-win-doctor" / "agent_win_doctor.py"
+    module = types.ModuleType("agent_win_doctor_published")
+    sys.modules[module.__name__] = module  # dataclasses look the module up while the file runs
+    exec(compile(path.read_text(encoding="utf-8"), str(path), "exec"), module.__dict__)
+    return module
+
+
+def test_symptom_pages_link_the_doctor_rule_that_cites_them(tmp_path, monkeypatch):
+    awd = published_doctor()
+    cited = {r.url[len(awd.SYMPTOMS):-len(".html")]: r.id for r in awd.RULES.values() if r.url.startswith(awd.SYMPTOMS)}
+    assert build.AWD_RULES == cited
+    docs = build_into(tmp_path, monkeypatch)
+    href = 'href="../agent-win-doctor/index.html"'
+    for lang in ("ja", "en"):
+        for tr in build.TRAPS:
+            page = (docs / lang / f"{tr['id']}.html").read_text(encoding="utf-8")
+            steps = re.search(r'<div class="next-steps">(.*?)</div>', page, re.S)[1]
+            rule = build.AWD_RULES.get(tr["id"])
+            assert (href in steps) == (rule is not None), (lang, tr["id"])
+            assert page.count(href) == (1 if rule else 0), (lang, tr["id"])
+            if rule:
+                assert f"{rule}" in steps, (lang, tr["id"])

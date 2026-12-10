@@ -47,6 +47,7 @@ if ((-not $c) -and $w) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x
 <p>その行を消す（または false にする）。確かめるコードの最初の行に、あなたの設定ファイルごとの値が出る。1回だけフックを外して動かしたいなら、設定ファイルに書かずに、コマンドの --settings で渡す。</p>
 <pre><code>claude -p --settings &#x27;{&quot;disableAllHooks&quot;: true}&#x27;   # その1回だけ止める（ファイルには残らない）</code></pre>
 <div class="next-steps">
+<p>自分の設定や、設定が指すフックのスクリプトに同じ問題が無いかを、無料の道具で確かめる（規則 AWD105。ファイルを読むだけで、何も動かさず、通信もしない。--lang ja で日本語になる）。<a href="../agent-win-doctor/index.html">agent-win-doctor</a></p>
 <p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
 <p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
 <p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>

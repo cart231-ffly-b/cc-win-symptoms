@@ -47,6 +47,7 @@ if ((-not $c) -and $w) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x
 <p>Remove the line (or set it to false). The first lines of the check print the value in each of your settings files. To skip hooks for a single run, pass it on the command line with --settings instead of writing it to a file.</p>
 <pre><code>claude -p --settings &#x27;{&quot;disableAllHooks&quot;: true}&#x27;   # skips hooks for this run only; nothing is saved</code></pre>
 <div class="next-steps">
+<p>Check with a free tool whether your settings or the hook scripts they point to have this problem (rule AWD105; it only reads files, runs nothing and stays offline). <a href="../agent-win-doctor/index.html">agent-win-doctor</a></p>
 <p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
 <p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
 <p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>

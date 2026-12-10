@@ -32,6 +32,10 @@ GALLERY = ROOT / "gallery"
 # and AIRBAG_URL.
 EXTRAS = ROOT / "extras"
 EXTRA_PAGES = ("quiz/index.html", "airbag/index.html", "agent-win-doctor/index.html")
+# Symptom pages that agent-win-doctor cites as proof, and the rule that finds the same setting.
+# tests/test_extras.py checks this against the published agent_win_doctor.py.
+AWD_RULES = {"h01": "AWD103", "h02": "AWD102", "h03": "AWD105", "h04": "AWD110", "h05": "AWD101",
+             "h17": "AWD107", "h21": "AWD106", "h25": "AWD104"}
 # Pages that get the Airbag line: a guard hook that lets the call through or never starts.
 AIRBAG_PAGES = ("h01", "h02", "h05", "h21", "h25")
 AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: the quiz and the demo show "coming soon".
@@ -458,13 +462,28 @@ def doctor_link(lang):
     return anchor(label, "index.html#doctor")
 
 
-def fix_steps(lang):
+def awd_step(trap_id, lang):
+    rule = AWD_RULES.get(trap_id)
+    if rule is None:
+        return ""
+    if lang == "ja":
+        text = (f"自分の設定や、設定が指すフックのスクリプトに同じ問題が無いかを、無料の道具で確かめる"
+                f"（規則 {rule}。ファイルを読むだけで、何も動かさず、通信もしない。--lang ja で日本語になる）。")
+    else:
+        text = (f"Check with a free tool whether your settings or the hook scripts they point to have this problem "
+                f"(rule {rule}; it only reads files, runs nothing and stays offline). ")
+    return f'<p>{e(text)}{anchor("agent-win-doctor", "../agent-win-doctor/index.html")}</p>\n'
+
+
+def fix_steps(lang, trap_id=""):
     if lang == "ja":
         return ('<div class="next-steps">\n'
+                f'{awd_step(trap_id, lang)}'
                 f'<p>この PC でほかの症状も起きるか調べる。{doctor_link(lang)}</p>\n'
                 f'<p>{e(T[lang]["quiz_step"])}{quiz_link(lang)}</p>\n'
                 f'<p>{e(BOOK["note"])}{book_link()}</p>\n</div>\n')
     return ('<div class="next-steps">\n'
+            f'{awd_step(trap_id, lang)}'
             f'<p>Check which other symptoms occur on this PC. {doctor_link(lang)}</p>\n'
             f'<p>{e(T[lang]["quiz_step"])} {quiz_link(lang)}</p>\n'
             f'<p>Get the tools to prevent these traps. {anchor(*LINKS[lang]["kit"])}</p>\n</div>\n')
@@ -502,7 +521,7 @@ def page(tr, lang):
     out.append(f'<h2>{e(t["why"])}</h2>\n<p>{e(d["why"])}</p>\n')
     fix_title = f'{t["fix"]}（onFailure: block）' if tr["id"] == "h01" and lang == "ja" else t["fix"]
     out.append(f'<h2>{e(fix_title)}</h2>\n<p>{linkify(d["fix"])}</p>\n<pre><code>{e(d["fixcode"])}</code></pre>\n')
-    out.append(fix_steps(lang))
+    out.append(fix_steps(lang, tr["id"]))
     out.append(f'<h2>{e(t["result"])}</h2>\n<p class="result">{e(d["result"])}</p>\n<p class="note">{e(AUTHOR_ENV[lang])}</p>\n')
     out.append(f'<h2>{e(t["search"])}</h2>\n<ul class="tags">' + "".join(f"<li>{e(s)}</li>" for s in d["search"]) + "</ul>\n")
     links = LINKS[lang]
@@ -792,7 +811,7 @@ def main():
     (DOCS / "index.html").write_text(root_index(), encoding="utf-8")
     configs = extra_configs()
     for folder in sorted(path for path in EXTRAS.iterdir() if path.is_dir()):
-        shutil.copytree(folder, DOCS / folder.name)
+        shutil.copytree(folder, DOCS / folder.name, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         if folder.name in configs:
             (DOCS / folder.name / "config.js").write_text(configs[folder.name], encoding="utf-8", newline="\n")
     site_lastmod = source_last_modified("traps.py", "build.py")
