@@ -25,11 +25,13 @@ try:
 except ModuleNotFoundError:  # Python 3.10 and older: Codex config.toml is skipped
     tomllib = None
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 SYMPTOMS = "https://cart231-ffly-b.github.io/cc-win-symptoms/en/"
 QUIZ = "https://cart231-ffly-b.github.io/cc-win-symptoms/quiz/"
 CODEX_HOOKS_ARTICLE = "https://zenn.dev/kamijo_aoto/articles/codex-cli-hooks-windows-powershell"
+CODEX_MATCHER_SRC = "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/hooks/src/engine/matcher.rs"
+CODEX_HOOK_NAMES_SRC = "https://github.com/openai/codex/blob/rust-v0.175.0/codex-rs/core/src/tools/hook_names.rs"
 IN_JAPANESE = " The write-up is in Japanese."
 CLAUDE_HOOKS_DOCS = "https://code.claude.com/docs/en/hooks"
 CLAUDE_SETTINGS_DOCS = "https://code.claude.com/docs/en/settings"
@@ -221,6 +223,32 @@ RULES = {r.id: r for r in [
          "Commands run with no approval prompt and no sandbox.",
          "Use sandbox_mode = \"workspace-write\", or keep approval_policy = \"on-request\".",
          "Codex configuration reference.", "https://developers.openai.com/codex/config-reference"),
+    Rule("AWD407", "HIGH", "Codex CLI", "Codex PreToolUse matcher never selects shell commands",
+         "The matcher names a shell (Bash, shell or PowerShell) but does not select Bash. Codex reads a matcher "
+         "made only of letters, digits, _ and | as a list of exact, case-sensitive tool names, and anything else "
+         "as a regular expression. Shell commands reach hooks as Bash, PowerShell ones too. So PowerShell, bash "
+         "and shell select no shell command; spaces or commas become part of the names (Bash | apply_patch); and "
+         "Bash\\|apply_patch (the backslash makes | a plain character) selects no tool at all. The hook never "
+         "runs for shell commands and nothing says so.",
+         "Write the tool names exactly, joined by a plain | with no spaces: \"matcher\": \"Bash|apply_patch\". Copy "
+         "it from a JSON file, not from a Markdown table, where | is often written \\|.",
+         "Measured with codex-cli 0.174.0-alpha.17 (2026-12-10): commands run in PowerShell arrived as Bash, and "
+         "with the matcher Bash\\|apply_patch the hook never ran. The other forms (other names, letter case, "
+         "spaces, commas, two backslashes) follow from the matcher rules in the source, which are the same in "
+         "0.174.0-alpha.17, 0.174.0 and 0.175.0 (codex-rs/hooks/src/engine/matcher.rs); those forms and the "
+         "releases themselves were not run.", CODEX_MATCHER_SRC),
+    Rule("AWD408", "MEDIUM", "Codex CLI", "Codex hook that guards secret files does not see file edits",
+         "The hook looks for secret files (its command or script names .env, keys or .ssh), but its matcher "
+         "selects shell commands only. Codex passes file edits to hooks as apply_patch, so an edit of .env "
+         "never reaches the hook.",
+         "Add apply_patch: \"matcher\": \"Bash|apply_patch\" (Codex also selects apply_patch by the names Write "
+         "and Edit). The script then gets the patch text in tool_input.command: check the file names on its "
+         "*** Add File:, *** Update File:, *** Delete File: and *** Move to: lines.",
+         "Measured with codex-cli 0.174.0-alpha.17 (2026-12-10): with the matcher Bash, an apply_patch edit of "
+         ".env never reached the hook and the file changed; with Bash|apply_patch, and with Bash|Write|Edit, the "
+         "hook ran and blocked it. The tool names are the same in the source of 0.174.0-alpha.17, 0.174.0 and "
+         "0.175.0 (codex-rs/core/src/tools/hook_names.rs); the releases themselves were not run.",
+         CODEX_HOOK_NAMES_SRC),
 ]}
 
 # --lang ja: the same rules in Japanese (title, why, fix, proof). The wording follows the Japanese symptom
@@ -377,6 +405,30 @@ JA_RULES = {
                "命令が、承認の確認も、サンドボックスも無しで動く。",
                'sandbox_mode = "workspace-write" にするか、approval_policy = "on-request" のままにする。',
                "Codex の設定の説明書。"),
+    "AWD407": ("Codex の PreToolUse の matcher が、命令に一度も当たらない",
+               "matcher にシェルの名前（Bash・shell・PowerShell）が書いてあるのに、Bash に当たらない。Codex は、"
+               "英数字・_・| だけでできた matcher を道具の名前の並び（大文字と小文字を区別する完全一致）として読み、"
+               "それ以外の文字が入った matcher を正規表現として読む。命令は、PowerShell で動く物も Bash という名前で"
+               "フックに届く。そのため PowerShell・bash・shell と書くと命令に当たらない。空白や , は名前の一部になる"
+               "（Bash | apply_patch）。Bash\\|apply_patch と書くと（\\ で | がただの文字になり）どの道具にも当たらない。"
+               "命令ではフックが一度も動かず、何も知らせない。",
+               '道具の名前を正しく書き、空白を入れずに、ただの | でつなぐ: "matcher": "Bash|apply_patch"。Markdown の'
+               "表からではなく、JSON のファイルから写す（表の中では | が \\| と書かれていることが多い）。",
+               "codex-cli 0.174.0-alpha.17 で測った（2026-12-10）。PowerShell で動いた命令も Bash として届き、"
+               "matcher が Bash\\|apply_patch だとフックは一度も動かなかった。ほかの形（別の名前・大文字と小文字・"
+               "空白・,・\\ が2つ）は、ソースの matcher の決まりからの話で、試していない。決まりは 0.174.0-alpha.17・"
+               "0.174.0・0.175.0 のソース（codex-rs/hooks/src/engine/matcher.rs）で同じ。リリースの版そのものは動かしていない。"),
+    "AWD408": ("秘匿ファイルを守る Codex のフックに、ファイルの書き換えが届かない",
+               "フックは秘匿ファイルを見張っている（命令かスクリプトに .env・鍵・.ssh の名前がある）のに、matcher が"
+               "命令だけを選んでいる。Codex はファイルの書き換えを apply_patch という名前でフックに渡すので、.env の"
+               "書き換えはフックに届かない。",
+               'apply_patch を足す: "matcher": "Bash|apply_patch"（Codex は Write・Edit という名前でも apply_patch を'
+               "選ぶ）。スクリプトには tool_input.command にパッチの文が届くので、*** Add File:・*** Update File:・"
+               "*** Delete File:・*** Move to: の行のファイル名を見る。",
+               "codex-cli 0.174.0-alpha.17 で測った（2026-12-10）。matcher が Bash だけだと、apply_patch での .env の"
+               "書き換えはフックに届かず、ファイルが変わった。Bash|apply_patch と Bash|Write|Edit では、フックが動いて"
+               "止めた。道具の名前は、0.174.0-alpha.17・0.174.0・0.175.0 のソース"
+               "（codex-rs/core/src/tools/hook_names.rs）で同じ。リリースの版そのものは動かしていない。"),
 }
 
 # Notes attached to single findings, in Japanese.
@@ -388,6 +440,17 @@ JA_NOTES = {
         "onFailure: block があるので止まりはするが、Claude に届くのは、あなたの理由ではなくフックのエラー",
     "ignored in project and local settings (per the docs)": "プロジェクトとローカルの設定では効かない（説明書による）",
     "user settings were not checked (use --home)": "ユーザーの設定は確かめていない（--home を付ける）",
+    "the backslash makes | a plain character, so this matcher selects no tool":
+        "\\ で | がただの文字になり、この matcher はどの道具にも当たらない",
+    "Codex sends shell commands as Bash, also on Windows": "Codex は命令を、Windows でも Bash という名前で送る",
+    "a backslash: Codex reads this matcher as a regular expression, and the backslash keeps it from selecting Bash":
+        "\\ があるので Codex はこの matcher を正規表現として読み、\\ のせいで Bash に当たらない",
+    "spaces or commas: Codex reads this matcher as a regular expression and keeps them in the names":
+        "空白や , があるので Codex はこの matcher を正規表現として読み、それも名前の一部になる",
+    "tool names are case-sensitive: write Bash": "道具の名前は大文字と小文字を区別する。Bash と書く",
+    "Codex hooks see shell commands under the name Bash": "Codex のフックには、命令は Bash という名前で届く",
+    "this matcher does not select Bash, the name Codex gives every shell command":
+        "この matcher は、Codex がすべての命令に付ける名前 Bash に当たらない",
 }
 
 
@@ -884,7 +947,86 @@ def check_mcp_servers(scan: Scan, src: Source, base: str, servers: dict) -> None
                                              hidden("url password", u.group(1), "password"), severity=secret_severity(src)))
 
 
+# Codex matches apply_patch by its own name and by the aliases Write and Edit (hook_names.rs, 0.174.0-alpha.17 to 0.175.0).
+CODEX_EDIT_NAMES = ("apply_patch", "Write", "Edit")
+CODEX_EXACT = re.compile(r"[A-Za-z0-9_|]+")
+# A matcher that names a shell was written for shell commands (case ignored; mcp__shell__x or shell_command are not).
+SHELL_WORD = re.compile(r"\b(?:bash|shell|powershell|pwsh)\b", re.I)
+SECRET_NAMES = re.compile(r"\.env\b|secrets?\.toml|\.credentials|id_rsa|id_ed25519|id_ecdsa|\.ssh\b|\.pem\b|\.pfx\b|\.p12\b",
+                          re.I)
+
+
+def codex_matcher_selects(pattern: object, name: str) -> bool | None:
+    """Whether a Codex hook matcher selects a tool name, the way codex-rs/hooks/src/engine/matcher.rs decides
+    (0.174.0-alpha.17 to 0.175.0). None when the pattern is not a string or not a regex Python can read."""
+    if pattern is None or pattern in ("", "*"):
+        return True
+    if not isinstance(pattern, str):
+        return None
+    if CODEX_EXACT.fullmatch(pattern):
+        return name in pattern.split("|")
+    try:
+        return re.search(pattern, name) is not None
+    except re.error:
+        return None
+
+
+def guards_secret_files(scan: Scan, group: dict, home: Path | None) -> bool:
+    for hook in group["hooks"]:
+        if not isinstance(hook, dict) or hook.get("onFailure") != "block":
+            continue
+        cmd = hook.get("commandWindows") if isinstance(hook.get("commandWindows"), str) else hook.get("command")
+        if not isinstance(cmd, str):
+            continue
+        if SECRET_NAMES.search(cmd):
+            return True
+        for mention in script_mentions(cmd):
+            p = resolve(mention[0], scan.root, home)
+            body = read_script(p) if p is not None else None
+            if body is not None and SECRET_NAMES.search(body):
+                return True
+    return False
+
+
+def awd407_note(m: str, selects_edits: bool) -> str:
+    """Why a matcher that names a shell does not select Bash (see codex_matcher_selects)."""
+    if "\\" in m:
+        if not selects_edits and re.search(r"(?<!\\)\\\|", m):
+            return "the backslash makes | a plain character, so this matcher selects no tool"
+        return "a backslash: Codex reads this matcher as a regular expression, and the backslash keeps it from selecting Bash"
+    if re.search(r"[\s,]", m):
+        return "spaces or commas: Codex reads this matcher as a regular expression and keeps them in the names"
+    if CODEX_EXACT.fullmatch(m):
+        names = [n.lower() for n in m.split("|")]
+        if "powershell" in names or "pwsh" in names:
+            return "Codex sends shell commands as Bash, also on Windows"
+        if "bash" in names:
+            return "tool names are case-sensitive: write Bash"
+        return "Codex hooks see shell commands under the name Bash"
+    return "this matcher does not select Bash, the name Codex gives every shell command"
+
+
+def check_codex_matchers(scan: Scan, src: Source, hooks: object, home: Path | None) -> None:
+    groups = hooks.get("PreToolUse") if isinstance(hooks, dict) else None
+    if not isinstance(groups, list):
+        return
+    for i, group in enumerate(groups):
+        if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
+            continue
+        m = group.get("matcher")
+        bash = codex_matcher_selects(m, "Bash")
+        edit = [codex_matcher_selects(m, n) for n in CODEX_EDIT_NAMES]
+        if bash is None or None in edit:
+            continue
+        where = f"hooks.PreToolUse[{i}].matcher"
+        if not bash and SHELL_WORD.search(m):
+            scan.findings.append(Finding("AWD407", src.shown, where, clip(m), note=awd407_note(m, any(edit))))
+        elif bash and not any(edit) and guards_secret_files(scan, group, home):
+            scan.findings.append(Finding("AWD408", src.shown, where, clip(str(m))))
+
+
 def check_codex_hooks(scan: Scan, src: Source, hooks: object, home: Path | None) -> None:
+    check_codex_matchers(scan, src, hooks, home)
     for event, where, hook in iter_hooks(hooks):
         blocks = hook.get("onFailure") == "block"
         if event == "PreToolUse" and not blocks:
