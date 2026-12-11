@@ -34,6 +34,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\check.ps1 -SkipClaude  # c
 - 各ページの「30秒で確かめる」のコードを、読者と同じく `-File` で実際に流し、最後の行が `REPRODUCED` になるか（作者の PC では18件すべて。h04 は 2026-10-24 に追加）。既定のコンソールのコードページで流す（65001 だと t05・t09 が隠れる）
 
 - `check-paste.ps1`: 同じコードを `powershell -Command -` に1行ずつ流す（読者が画面に貼るのに近い形）。2026-10-22 に15件 REPRODUCED（t13 は外した）。直した環境（$OutputEncoding・[Console]::OutputEncoding・PYTHONIOENCODING を UTF-8、単一引用符）では t04/t05/t06/t12 が NOT REPRODUCED に変わることも確認
+- `tests/test_paste.py`: 画面に貼ったコードは1行ずつ届くことがあり、コンソールは文が閉じた所で動かす。いちばん外で `else`・`elseif`・`catch`・`finally` が行の頭に来ると、それだけが単独で動き、判定が出ない。PowerShell の構文解析で「まだ続くか」を1行ずつ確かめ、そうなる所が無いかを見る。2026-12-11 に h25・h26 がこの形だったので、`} else {` を同じ行に直した
 
 ### 判定の3つ目「CANNOT CHECK」（2026-10-22、相談役の指摘で足した）
 

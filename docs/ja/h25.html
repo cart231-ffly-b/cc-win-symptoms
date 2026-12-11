@@ -30,9 +30,11 @@
 <p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
 $v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
-if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; }
-elseif ([version]$v -lt [version]&#x27;2.1.139&#x27;) { &quot;CANNOT CHECK (Claude Code $v is older than 2.1.139, the version that added args)&quot; }
-else {
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) {
+  &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27;
+} elseif ([version]$v -lt [version]&#x27;2.1.139&#x27;) {
+  &quot;CANNOT CHECK (Claude Code $v is older than 2.1.139, the version that added args)&quot;
+} else {
 $cmd = (@(&#x27;@echo off&#x27;, &#x27;more &gt; nul&#x27;, &#x27;echo x&gt; &quot;%~dp0called.txt&quot;&#x27;, &#x27;exit /b 2&#x27;) -join &quot;`r`n&quot;)
 [IO.File]::WriteAllText(&quot;$d\deny.cmd&quot;, $cmd + &quot;`r`n&quot;)
 $p = ($d -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/deny.cmd&#x27;

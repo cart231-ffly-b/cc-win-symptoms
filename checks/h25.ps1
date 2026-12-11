@@ -1,8 +1,10 @@
 $d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
 $v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
-if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' }
-elseif ([version]$v -lt [version]'2.1.139') { "CANNOT CHECK (Claude Code $v is older than 2.1.139, the version that added args)" }
-else {
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
+  'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)'
+} elseif ([version]$v -lt [version]'2.1.139') {
+  "CANNOT CHECK (Claude Code $v is older than 2.1.139, the version that added args)"
+} else {
 $cmd = (@('@echo off', 'more > nul', 'echo x> "%~dp0called.txt"', 'exit /b 2') -join "`r`n")
 [IO.File]::WriteAllText("$d\deny.cmd", $cmd + "`r`n")
 $p = ($d -replace '\\', '/') + '/deny.cmd'
