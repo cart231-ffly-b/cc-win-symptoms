@@ -1,5 +1,6 @@
 """The quiz (extras/quiz) and the Airbag demo (extras/airbag) are published with the site and linked from it."""
 import hashlib
+import html
 import json
 import sys
 import types
@@ -136,6 +137,21 @@ def test_team_page_is_copied_and_linked_from_its_7_japanese_pages_only(tmp_path,
     for page_id in linked:
         assert (docs / "ja" / f"{page_id}.html").is_file(), page_id
     assert build.BASE + "team/index.html" in (docs / "sitemap.xml").read_text(encoding="utf-8")
+
+
+def test_team_page_shows_the_pack_before_the_free_sample(tmp_path, monkeypatch):
+    text = (build_into(tmp_path, monkeypatch) / "team" / "index.html").read_text(encoding="utf-8")
+    heads = re.findall(r"<h2>(.*?)</h2>", text)
+    assert heads.index("チームに配る前に確かめたい症状") + 1 == heads.index("パックの実物を、3つだけ")
+    assert heads.index("パックの実物を、3つだけ") + 1 == heads.index("まず無料で: チーム共通チェックリスト")
+    sample = {k: json.loads(html.unescape(re.search(rf'<pre id="sample-{k}">(.*?)</pre>', text, re.S)[1])) for k in ("before", "after")}
+    hook = {k: v["hooks"]["PreToolUse"][0]["hooks"][0] for k, v in sample.items()}
+    assert "onFailure" not in hook["before"] and "-Command C:\\hooks\\guard.ps1" in hook["before"]["command"]
+    assert hook["after"]["onFailure"] == "block" and "-File C:/hooks/guard.ps1" in hook["after"]["command"]
+    assert text.count("secret-guard: blocked.") == 4 and "止められません" in text
+    # The price stays on Payhip (the free sample is the only amount here), and no real user folder is shown.
+    assert re.findall(r"[0-9,]+ ?(?:米ドル|円)|[$][0-9]+", text) == ["0 米ドル"]
+    assert not re.search(r"[A-Za-z]:[\\/]+Users[\\/]", text)
 
 
 def test_hook_builder_is_copied_and_linked_from_its_pages(tmp_path, monkeypatch):

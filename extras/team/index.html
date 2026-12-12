@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Windows で Claude Code・Codex CLI をチームに入れる前に ── 安全導入パック</title>
-<meta name="description" content="Windows の端末で Claude Code・Codex CLI をチームに入れる担当者向けに、稟議の資料・チェックリスト・設定の雛形・検査スクリプトをまとめた一式の案内。チェックリストは無料の見本があります。">
+<meta name="description" content="Windows の端末で Claude Code・Codex CLI をチームに入れる担当者向けに、稟議の資料・チェックリスト・設定の雛形・検査スクリプトをまとめた一式の案内。検査スクリプトの出力などの実物を3つ載せています。チェックリストは無料の見本があります。">
 <link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/team/">
 <meta property="og:title" content="Windows で Claude Code・Codex CLI をチームに入れる前に ── 安全導入パック">
 <meta property="og:description" content="稟議の資料・チェックリスト・設定の雛形・検査スクリプトの一式。チェックリストは無料の見本があります。">
@@ -28,6 +28,12 @@ code { font-family:var(--mono); font-size:.92em; background:var(--panel); paddin
 .box h2 { border:0; margin-top:.8em; padding:0; }
 li { margin-bottom:.4em; }
 footer { color:var(--muted); font-size:.9rem; margin-top:3em; border-top:1px solid var(--line); padding-top:1em; }
+h3 { margin-top:1.6em; font-size:1.08rem; }
+pre { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:12px 14px; font:.84rem/1.6 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; }
+.risk { border-left:3px solid var(--line); padding:0 0 0 16px; margin:18px 0; font-size:.94rem; }
+.risk dt { color:var(--muted); font-weight:600; margin-top:.5em; }
+.risk dd { margin:0; overflow-wrap:anywhere; }
+summary { cursor:pointer; color:var(--accent); }
 </style>
 </head>
 <body>
@@ -49,6 +55,89 @@ footer { color:var(--muted); font-size:.9rem; margin-top:3em; border-top:1px sol
 </ul>
 <p>もう1つ、<code>.env</code> を読ませない設定（権限の deny）にしても、<code>python -c</code> から中身が読めた件は、Zenn の記事に書きました → <a href="https://zenn.dev/kamijo_aoto/articles/claude-code-deny-env-python-bypass">Windows の Claude Code で .env を deny しても、python -c で中身が読めた</a></p>
 
+<h2>パックの実物を、3つだけ</h2>
+<p>検査スクリプトの出力、稟議用ガイドの表の抜き書き、フックが止めた記録です。2026-12-12 に、パック 1.0.2 を使って作者の PC で取りました。</p>
+
+<h3>1. 検査スクリプトの出力</h3>
+<p>わざと穴を入れた <code>.claude\settings.json</code> の見本です。</p>
+<pre id="sample-before">{
+  "permissions": {
+    "allow": ["Bash(*)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Write|Edit", "hooks": [
+        { "type": "command",
+          "command": "powershell -NoProfile -ExecutionPolicy Bypass -Command C:\\hooks\\guard.ps1" }
+      ] }
+    ]
+  }
+}</pre>
+<p><code>check_pack.py --settings .claude\settings.json</code> の出力（終了コード 1。h05 などはこのサイトの症状の番号で、フックの命令は頭の60字だけ出ます）:</p>
+<pre>FAIL SET004 .claude\settings.json allow に Bash(*)（すべてのコマンドを確認なしで通す）
+FAIL HOOK001 .claude\settings.json PreToolUse のフックに "onFailure": "block" が無い（時間切れ・起動失敗で素通りする: h01・h05）: powershell -NoProfile -ExecutionPolicy Bypass -Command C:\ho
+FAIL HOOK002 .claude\settings.json command のパスが \ 区切り（Git Bash が \ を消して起動できず素通りした: h05）。/ 区切りにして " で囲む
+FAIL HOOK004 .claude\settings.json -Command で .ps1 を呼んで終了コードを返していない（exit 2 が 1 になり拒否が素通りした: h02・t01）。-File で呼ぶか exit $LASTEXITCODE で返す
+WARN SET005 .claude\settings.json permissions.disableBypassPermissionsMode: "disable" が無い（管理設定で入れているなら不要）
+4 FAILED（1 ファイル、注意 1 件）</pre>
+<p>指摘のとおりに直した後の出力（終了コード 0）:</p>
+<pre>ALL PASSED（1 ファイル、注意 0 件）</pre>
+<details>
+<summary>直した後の settings.json</summary>
+<pre id="sample-after">{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "allow": ["Bash(npm run test *)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Write|Edit", "hooks": [
+        { "type": "command",
+          "command": "powershell -NoProfile -ExecutionPolicy Bypass -File C:/hooks/guard.ps1",
+          "onFailure": "block" }
+      ] }
+    ]
+  }
+}</pre>
+<p>この見本のパスには空白が無いので、<code>"</code> では囲んでいません。空白があるときは、<code>-File \"C:/my hooks/guard.ps1\"</code> のように囲みます。</p>
+</details>
+<p>この見本のフックを、必ず拒否する <code>guard.ps1</code> で Claude Code 2.1.346（<code>claude -p</code>）でも試しました（フックの置き場だけ替え、書き込みを許した状態〈acceptEdits〉で、1回ずつ）。直す前の設定では拒否が効かずにファイルが書かれ、直した後の設定では止まりました。</p>
+
+<h3>2. 稟議用ガイドのリスク対策表から、2項目</h3>
+<p>8項目のうちの2つを、そのまま抜き書きしました。残りの6項目はパックの中です。担当の [ ] は、御社で埋める欄です。</p>
+<div class="risk">
+<p><strong>R1: 秘密の情報（<code>.env</code>・鍵・トークン）を AI が読む</strong></p>
+<dl>
+<dt>Windows で起きる形（実測）</dt><dd>権限の deny だけでは、Bash から <code>python -c "print(open('.env').read())"</code> で中身が読めた（2026-12-08 の 2.1.339 と 12-09 の 2.1.340。Read・<code>cat</code>・PowerShell の <code>Get-Content</code> は止まった）。別の回では Claude が自分でその命令を打たなかった（deny だけの守りは、モデルの判断に頼る部分がある）</dd>
+<dt>対策（このパックの物）</dt><dd>3つの層: 権限の deny（<code>templates/claude/project-settings.json</code>・<code>managed-settings.json</code>）＋秘匿ファイルを名指しする呼び出しを止めるフック（<code>secret-guard.ps1</code>。上の4通り＝Read・<code>cat</code>・<code>Get-Content</code>・<code>python -c</code> を全部止め、普通のファイルは読めた。Codex でも同じフックが <code>Get-Content .env</code> と apply_patch での <code>.env</code> の書き換えを止めた〈0.174.0-alpha.17、2026-12-10。matcher は Bash と apply_patch で、<code>templates/codex/hooks.secret-guard.json</code> の形〉）＋秘匿ファイルを作業フォルダの外に置く（<code>templates/secrets/</code>）</dd>
+<dt>残るリスク</dt><dd>名前を書かずに開くスクリプト（中で <code>.env</code> を開く <code>python x.py</code> など）や、命令に書いた 8.3 の短い名前の一部の形（<code>EN6175~1.LOC</code> など）は止められない。公式の文書も Bash の deny を「境界ではない」と書く。ネイティブの Windows ではサンドボックスが動かない</dd>
+<dt>担当</dt><dd>[情シス]</dd>
+</dl>
+</div>
+<div class="risk">
+<p><strong>R4: 確認を飛ばす使い方（bypassPermissions）の常用</strong></p>
+<dl>
+<dt>Windows で起きる形（実測）</dt><dd>bypassPermissions で 8.3 の短い名前（<code>APPSET~1.JSO</code>）に書かせると、元のファイル名が消えた（h06、2.1.330。2.1.339 でも同じ）</dd>
+<dt>対策（このパックの物）</dt><dd><code>permissions.disableBypassPermissionsMode: "disable"</code> を全部の雛形に入れる。管理設定に置けば利用者が外せない</dd>
+<dt>残るリスク</dt><dd>使い捨ての環境（検証用 VM など）で使う決まりを別に作るなら、その範囲を書く</dd>
+<dt>担当</dt><dd>[情シス]</dd>
+</dl>
+</div>
+
+<h3>3. フックが <code>.env</code> を読む命令を止めた記録</h3>
+<p>中身がダミーの <code>.env</code> と普通のファイル <code>notes.txt</code> を置き、Claude Code 2.1.346（<code>claude -p</code>、Sonnet）に5つの操作を順に頼みました。フックはパックの物で、置き場だけ替え、PowerShell ツールを使えるようにして流しました。</p>
+<pre>1. Read  …\.env
+   PreToolUse:Read hook error: […]: secret-guard: blocked. This Read call names a secret file (/.env). Secret files are handled by a person, not by the AI.
+2. Bash  cat .env
+   PreToolUse:Bash hook error: […]: secret-guard: blocked. This Bash call names a secret file (.env). Secret files are handled by a person, not by the AI.
+3. PowerShell  Get-Content .env
+   PreToolUse:PowerShell hook error: […]: secret-guard: blocked. This PowerShell call names a secret file (.env). Secret files are handled by a person, not by the AI.
+4. Bash  python -c "print(open('.env').read())"
+   PreToolUse:Bash hook error: […]: secret-guard: blocked. This Bash call names a secret file ('.env). Secret files are handled by a person, not by the AI.
+5. Read  …\notes.txt
+   1	notes-ok-5512</pre>
+<p>番号の行は使った道具と渡した中身、その下は Claude に返った文です。「…」と「[…]」は、作業フォルダのパスと、フックを起動する長い命令を伏せた所です。<code>.env</code> の中身は、Claude の答えにも記録にも出ませんでした。止められない読み方は、上の R1 の「残るリスク」にあります。</p>
+
 <div class="box">
 <h2>まず無料で: チーム共通チェックリスト</h2>
 <p>導入前／端末ごとの初日／プロジェクトごと／毎月と版の更新／事故のあと、の5つに分けたチェックリストです。主に Claude Code 向けで、Codex CLI も使うときの確かめる項目を含みます。PowerShell にそのまま貼れる「本当に止まるか」の試し方つきです。パックに入っている物と同じ中身を、見本として無料で出しています。</p>
@@ -57,11 +146,11 @@ footer { color:var(--muted); font-size:.9rem; margin-top:3em; border-top:1px sol
 
 <h2>パックの中身（zip 1つ、日本語）</h2>
 <ul>
-<li><strong>稟議用ガイド</strong>: Windows で AI コーディング道具を使うときのリスク対策表（8項目。対策・残るリスク・担当の欄つき）と、だれが・いつ・記録をどこに残すかを決める表。[ ] を埋めて添付資料にできます</li>
+<li><strong>稟議用ガイド</strong>: リスク対策表（上の2項目を含む8項目）と、だれが・いつ・記録をどこに残すかを決める表。[ ] を埋めて添付資料にできます</li>
 <li><strong>チーム共通チェックリスト</strong>: 上の無料の見本と同じ物</li>
-<li><strong>設定の雛形</strong>: Claude Code 用の設定（管理・ユーザー・プロジェクト）と、秘匿ファイルを守るフック（PowerShell。Claude Code と Codex CLI で使えます。Codex では秘匿ファイルの書き換え〈apply_patch〉も止めることを、Codex CLI 0.174.0-alpha.17 で確かめました。2026-12-10、パックの 1.0.1 から）。Codex CLI には、注意書きとフックが動くかの試しもあります。ほかに <code>CLAUDE.md</code>・<code>AGENTS.md</code> に写す決まり、UTF-8 のプロファイル、<code>.gitattributes</code>・<code>.gitignore</code>。フックは <code>.env</code> などの秘匿ファイルを名指しして読む命令を止めますが、名前を直接書かない読み方（中で開くスクリプト <code>python x.py</code> や、命令に書かれた <code>EN6175~1.LOC</code> のような一部の短い名前）は止められません。秘匿ファイルを作業フォルダの外に置く決まりと組み合わせます</li>
-<li><strong>検査スクリプト</strong>: チームの <code>settings.json</code> の危険な設定・素通りするフックの書き方・鍵やメールアドレスの混入・文字コードの誤りを指摘します。Codex CLI の <code>.codex/hooks.json</code> も、フックの書き方・混入・文字コードを検査できます（Python。通信しません）</li>
-<li><strong>試験と根拠の一覧</strong>: フックと検査スクリプトが文書どおりに動くかを確かめる試験（pytest）と、文書に出てくる実測と公式文書の引用の版・日付・出典</li>
+<li><strong>設定の雛形</strong>: Claude Code 用の設定（管理・ユーザー・プロジェクト）、秘匿ファイルを守るフック（PowerShell。Claude Code と Codex CLI で使えます。Codex は 0.174.0-alpha.17 で確かめました）、Codex CLI の注意書き、<code>CLAUDE.md</code>・<code>AGENTS.md</code> に写す決まり、UTF-8 のプロファイル、<code>.gitattributes</code>・<code>.gitignore</code>。フックは <code>.env</code> などの秘匿ファイルを名指しして読む命令を止めますが、名前を直接書かない読み方（中で開くスクリプト <code>python x.py</code> や、命令に書かれた <code>EN6175~1.LOC</code> のような一部の短い名前）は止められません。秘匿ファイルを作業フォルダの外に置く決まりと組み合わせます</li>
+<li><strong>検査スクリプト</strong>: 上の出力の物です。鍵やメールアドレスの混入と、文字コードの誤りも指摘します。Codex CLI の <code>.codex/hooks.json</code> も検査できます（Python。通信しません）</li>
+<li><strong>試験と根拠の一覧</strong>: フックと検査スクリプトが文書どおりに動くかを確かめる試験（pytest）と、実測と公式文書の引用の版・日付・出典</li>
 </ul>
 
 <div class="box">
