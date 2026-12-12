@@ -63,6 +63,7 @@ else { &#x27;CANNOT CHECK (unexpected result with matcher Bash: check your setti
 <p>シェルの命令を見るフックは、matcher を &quot;Bash|PowerShell&quot; にする（ファイルの書き込みも見るなら &quot;Bash|PowerShell|Write|Edit&quot;。下の「関連」にあるフックの設定を作るページは、この形で出す）。どちらの道具でも、フックが受け取る命令の文字列は tool_input.command に入る。ただし PowerShell の命令は書き方が違う（rm -rf ではなく Remove-Item -Recurse など）ので、判定の中身も PowerShell の書き方に合わせる。公式の説明書（<a href="https://code.claude.com/docs/en/tools-reference#powershell-tool">https://code.claude.com/docs/en/tools-reference#powershell-tool</a> 、2026-12-11 に確認）にも &quot;Match Bash|PowerShell in hooks that inspect shell commands; the PowerShell hook input section explains why matching Bash alone is not enough.&quot; とある。</p>
 <pre><code>&quot;matcher&quot;: &quot;Bash|PowerShell&quot;,</code></pre>
 <div class="next-steps">
+<p>自分の設定や、設定が指すフックのスクリプトに同じ問題が無いかを、無料の道具で確かめる（規則 AWD111。ファイルを読むだけで、何も動かさず、通信もしない。--lang ja で日本語になる）。<a href="../agent-win-doctor/index.html">agent-win-doctor</a></p>
 <p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
 <p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
 <p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>

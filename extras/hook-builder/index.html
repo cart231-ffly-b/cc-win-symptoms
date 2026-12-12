@@ -101,7 +101,14 @@ var T = {
     },
     warnings: {
       quotes_removed: "前後の引用符を外しました。",
-      backslashes_converted: "\\ を / に替えました。\\ のままだと、Git Bash がパスを壊してフックが起動しません（<a href=\"../ja/h05.html\">h05</a>）。"
+      backslashes_converted: "\\ を / に替えました。\\ のままだと、Git Bash がパスを壊してフックが起動しません（<a href=\"../ja/h05.html\">h05</a>）。",
+      matcher_no_powershell: "この matcher は Bash に当たり、PowerShell に当たりません。Windows の Claude Code は、シェルの命令を PowerShell ツールで動かすことがあり、そのときフックは呼ばれません（<a href=\"../ja/h26.html\">h26</a>）。<code>Bash|PowerShell</code> にしてください。",
+      matcher_case: "道具の名前は大文字と小文字を区別します（<code>Bash</code>・<code>PowerShell</code>・<code>Write</code>・<code>Edit</code>・<code>Read</code>）。このままでは、書いた道具でフックが呼ばれません。",
+      matcher_separator: "名前は <code>|</code> か <code>,</code> で区切ってください。空白だけだと全体で1つの名前として読まれ、どの道具にも当たりません。",
+      matcher_backslash: "<code>\\</code> があると正規表現として読まれ、<code>\\|</code> はただの <code>|</code> の文字になります（Markdown の表から写すと入ります）。<code>Bash|PowerShell</code> のように <code>\\</code> を付けずに書いてください。",
+      matcher_regex_missed: "この matcher は正規表現として読まれ、書いてある道具の名前に当たりません。名前を <code>|</code> でつなぐだけの形にしてください。",
+      matcher_unreadable: "JavaScript が読めない正規表現です（<code>(?i)</code> のような書き方など）。<code>(?i)bash</code> と書いたときは、フックは一度も動きませんでした。",
+      codex_matcher_no_bash: "Codex は、シェルの命令を Windows でも <code>Bash</code> という名前でフックに渡します。この matcher は Bash に当たらないので、命令ではフックが呼ばれません。Codex は、英数字・<code>_</code>・<code>|</code> 以外の文字（空白・カンマ・<code>\\</code> など）が入ると正規表現として読み、名前は大文字と小文字を区別します。<code>Bash|apply_patch</code> にしてください。"
     },
     notes: {
       onfailure_claude: "<code>\"onFailure\": \"block\"</code> は、フックが起動できない・落ちた・時間切れのときも止める指定です（Claude Code 2.1.295 以降）。無いと、こうした失敗は黙って通ります（<a href=\"../ja/h01.html\">h01</a>）。代わりに、フックが動かない間は、matcher に合う呼び出しが全部止まります。",
@@ -121,6 +128,7 @@ var T = {
       "Claude Code 2.1.341（2026-12-10）: このページが作った .ps1・.py・.cmd の設定をそのまま <code>--settings</code> で読ませ、日本語と空白の入ったフォルダで、Write の呼び出しが止まることを確かめました。同じ形で exit 0 のフックなら書き込まれることも確かめました。",
       "Codex CLI: 形は作者の測定（codex-cli 0.161.0 と 0.174.0-alpha.17、2026-12-06）によります。書き換えが apply_patch で届くことは、0.174.0-alpha.17 で測りました（2026-12-10）。このページの設定そのものは、Codex では動かしていません。",
       "作ったどの設定も agent-win-doctor 0.2.0 で引っかからないことと、Git Bash（Claude Code の形）と Windows PowerShell 5.1（Codex の形）でスクリプトが起動して終了コード 2 が届くことを、試験で確かめています。.exe は形だけで、動かしていません。",
+      "matcher の注意は、Claude Code では hooks の説明書（Matcher patterns）と、作者の測定（Claude Code 2.1.345、2026-12-11）によります。<code>Bash\\|PowerShell</code> と <code>bash|powershell</code> と <code>(?i)bash</code> では、フックは一度も呼ばれませんでした。Codex では、ソース（matcher.rs）の決まりによります。",
       "どれも作者の PC 1台（日本語の Windows 11、Git for Windows あり）での結果です。版が上がると答えが変わることがあります。"
     ],
     more: [
@@ -148,7 +156,14 @@ var T = {
     },
     warnings: {
       quotes_removed: "Removed the quotes around the path.",
-      backslashes_converted: "Changed \\ to /. With \\ Git Bash mangles the path and the hook never starts (<a href=\"../en/h05.html\">h05</a>)."
+      backslashes_converted: "Changed \\ to /. With \\ Git Bash mangles the path and the hook never starts (<a href=\"../en/h05.html\">h05</a>).",
+      matcher_no_powershell: "This matcher selects Bash but not PowerShell. On Windows, Claude Code can run shell commands through the PowerShell tool, and then the hook is never called (<a href=\"../en/h26.html\">h26</a>). Use <code>Bash|PowerShell</code>.",
+      matcher_case: "Tool names are case-sensitive (<code>Bash</code>, <code>PowerShell</code>, <code>Write</code>, <code>Edit</code>, <code>Read</code>). As written, the hook is never called for the tool you named.",
+      matcher_separator: "Separate the names with <code>|</code> or <code>,</code>. With spaces only, the whole matcher is read as one name and selects no tool.",
+      matcher_backslash: "A <code>\\</code> makes this a regular expression, where <code>\\|</code> is a plain <code>|</code> character (it comes in when you copy from a Markdown table). Write it without <code>\\</code>, as in <code>Bash|PowerShell</code>.",
+      matcher_regex_missed: "This matcher is read as a regular expression and does not match the tool names it contains. Join the names with <code>|</code> and nothing else.",
+      matcher_unreadable: "JavaScript cannot read this regular expression (for example <code>(?i)</code> with no colon). With <code>(?i)bash</code>, the hook never ran.",
+      codex_matcher_no_bash: "Codex passes shell commands to hooks as <code>Bash</code>, also on Windows. This matcher does not select Bash, so shell commands never reach the hook. Codex reads a matcher with any character other than letters, digits, <code>_</code> and <code>|</code> (a space, a comma, a <code>\\</code>) as a regular expression, and names are case-sensitive. Use <code>Bash|apply_patch</code>."
     },
     notes: {
       onfailure_claude: "<code>\"onFailure\": \"block\"</code> also blocks when the hook cannot start, crashes or times out (Claude Code 2.1.295 or later). Without it those failures let the call through (<a href=\"../en/h01.html\">h01</a>). In exchange, while the hook cannot run, every call that matches the matcher is blocked.",
@@ -168,6 +183,7 @@ var T = {
       "Claude Code 2.1.341 (2026-12-10): the .ps1, .py and .cmd settings made by this page, loaded as they are with <code>--settings</code>, blocked a Write call in a folder whose name has Japanese and a space. With the same setup, a hook that exits 0 let the file be written.",
       "Codex CLI: the forms come from the author's measurements (codex-cli 0.161.0 and 0.174.0-alpha.17, 2026-12-06; the write-up is in Japanese). That file edits arrive as apply_patch was measured with 0.174.0-alpha.17 (2026-12-10). The settings made by this page were not run under Codex.",
       "Tests check that every setting the page makes passes agent-win-doctor 0.2.0, and that the script starts and its exit code 2 arrives in Git Bash (Claude Code forms) and Windows PowerShell 5.1 (Codex forms). The .exe form is checked statically only.",
+      "The matcher warnings for Claude Code follow the hooks documentation (Matcher patterns) and the author's measurements (Claude Code 2.1.345, 2026-12-11): with <code>Bash\\|PowerShell</code>, <code>bash|powershell</code> and <code>(?i)bash</code> the hook was never called. For Codex they follow the rules in its source (matcher.rs).",
       "All results are from one PC (Japanese Windows 11 with Git for Windows). Newer versions can change the answers."
     ],
     more: [

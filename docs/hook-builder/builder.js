@@ -46,6 +46,56 @@
     return m || DEFAULT_MATCHER[tool];
   }
 
+  // Claude Code (hooks docs, Matcher patterns): letters, digits, _, -, spaces, commas and | make a list of exact,
+  // case-sensitive names split on | or , ; anything else is an unanchored JavaScript regex, the same engine as here.
+  var CLAUDE_EXACT = /^[A-Za-z0-9_\- ,|]+$/;
+  var CLAUDE_TOOLS = ["Bash", "PowerShell", "Write", "Edit", "MultiEdit", "Read", "NotebookEdit"];
+  // Codex (matcher.rs): only letters, digits, _ and | make an exact list; anything else is a regex. Shell commands
+  // arrive as Bash, also on Windows.
+  var CODEX_EXACT = /^[A-Za-z0-9_|]+$/;
+
+  function names(m, split) {
+    return m.split(split).map(function (x) { return x.trim(); });
+  }
+
+  function regexTest(m, name) {
+    try { return new RegExp(m).test(name); } catch (e) { return false; }
+  }
+
+  function claudeSelects(m, name) {
+    if (m === "" || m === "*") return true;
+    if (CLAUDE_EXACT.test(m)) return names(m, /[|,]/).indexOf(name) !== -1;
+    return regexTest(m, name);
+  }
+
+  function codexSelects(m, name) {
+    if (m === "" || m === "*") return true;
+    if (CODEX_EXACT.test(m)) return m.split("|").indexOf(name) !== -1;
+    return regexTest(m, name);
+  }
+
+  // Warnings for a matcher the person typed. The Claude Code forms were measured with 2.1.345 (2026-12-11).
+  function matcherWarnings(tool, m) {
+    if (m === "" || m === "*") return [];
+    if (tool === "codex") {
+      return !codexSelects(m, "Bash") && /\b(?:bash|shell|powershell|pwsh)\b/i.test(m) ? ["codex_matcher_no_bash"] : [];
+    }
+    var exact = CLAUDE_EXACT.test(m);
+    if (!exact) {
+      try { new RegExp(m); } catch (e) { return ["matcher_unreadable"]; }
+    }
+    // A negative lookaround names a tool on purpose, to leave it out.
+    var named = /\(\?<?!/.test(m) ? [] : CLAUDE_TOOLS.filter(function (t) { return new RegExp("\\b" + t + "\\b", "i").test(m); });
+    var missed = named.filter(function (t) { return !claudeSelects(m, t); });
+    if (missed.length) {
+      if (m.indexOf("\\") !== -1) return ["matcher_backslash"];
+      if (!exact) return ["matcher_regex_missed"];
+      var lower = names(m, /[|,]/).map(function (x) { return x.toLowerCase(); });
+      return [missed.some(function (t) { return lower.indexOf(t.toLowerCase()) !== -1; }) ? "matcher_case" : "matcher_separator"];
+    }
+    return claudeSelects(m, "Bash") && !claudeSelects(m, "PowerShell") ? ["matcher_no_powershell"] : [];
+  }
+
   // opts: {tool: "claude"|"codex", path, matcher, timeout}
   function build(opts) {
     var tool = opts && opts.tool === "codex" ? "codex" : "claude";
@@ -57,7 +107,8 @@
       hook.timeout = Number.isFinite(t) && t >= 1 && t <= 600 ? Math.round(t) : 30;
     }
     hook.onFailure = "block";
-    var settings = { hooks: { PreToolUse: [{ matcher: cleanMatcher(tool, opts.matcher), hooks: [hook] }] } };
+    var matcher = cleanMatcher(tool, opts.matcher);
+    var settings = { hooks: { PreToolUse: [{ matcher: matcher, hooks: [hook] }] } };
     var notes = ["onfailure_" + tool];
     if (tool === "codex") notes.push("codex_trust", "codex_apply_patch", "codex_version", "codex_no_bom");
     if (tool === "claude") notes.push("claude_user_settings");
@@ -69,11 +120,12 @@
       ok: true, tool: tool, kind: p.kind, path: p.path, command: hook.command,
       text: JSON.stringify(settings, null, 2) + "\n",
       file: tool === "claude" ? "%USERPROFILE%/.claude/settings.json" : ".codex/hooks.json",
-      warnings: p.warnings, notes: notes, errors: []
+      warnings: p.warnings.concat(matcherWarnings(tool, matcher)), notes: notes, errors: []
     };
   }
 
-  var api = { build: build, normalizePath: normalizePath, commandFor: commandFor, KINDS: KINDS, DEFAULT_MATCHER: DEFAULT_MATCHER };
+  var api = { build: build, normalizePath: normalizePath, commandFor: commandFor, KINDS: KINDS, DEFAULT_MATCHER: DEFAULT_MATCHER,
+              matcherWarnings: matcherWarnings };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.HookBuilder = api;
 })(this);

@@ -38,7 +38,7 @@ HB_PAGES = ("h01", "h02", "h05", "h17", "h25", "h26")
 # Symptom pages that agent-win-doctor cites as proof, and the rule that finds the same setting.
 # tests/test_extras.py checks this against the published agent_win_doctor.py.
 AWD_RULES = {"h01": "AWD103", "h02": "AWD102", "h03": "AWD105", "h04": "AWD110", "h05": "AWD101",
-             "h17": "AWD107", "h21": "AWD106", "h25": "AWD104"}
+             "h17": "AWD107", "h21": "AWD106", "h25": "AWD104", "h26": "AWD111"}
 # Pages that get the Airbag line: a guard hook that lets the call through or never starts.
 AIRBAG_PAGES = ("h01", "h02", "h05", "h21", "h25", "h26")
 AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: the quiz and the demo show "coming soon".

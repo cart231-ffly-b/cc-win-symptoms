@@ -25,7 +25,7 @@ try:
 except ModuleNotFoundError:  # Python 3.10 and older: Codex config.toml is skipped
     tomllib = None
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 SYMPTOMS = "https://cart231-ffly-b.github.io/cc-win-symptoms/en/"
 QUIZ = "https://cart231-ffly-b.github.io/cc-win-symptoms/quiz/"
@@ -149,6 +149,29 @@ RULES = {r.id: r for r in [
          "\"onFailure\": \"block\".",
          "Claude Code 2.1.310 let a write through in a Japanese-named folder (2026-10-24); Codex CLI too "
          "(2026-12-06).", SYMPTOMS + "h04.html"),
+    Rule("AWD111", "HIGH", "Claude Code", "PreToolUse matcher selects Bash but not PowerShell",
+         "On Windows the PowerShell tool is on by default for claude.ai and Console accounts, and Claude then "
+         "treats PowerShell as the primary shell and routes shell commands through it. A PreToolUse matcher that "
+         "selects Bash (which also covers Monitor commands) but not PowerShell, with no other group in the file "
+         "for PowerShell, never runs for those commands, and nothing says so. It does not apply when the "
+         "PowerShell tool is off (CLAUDE_CODE_USE_POWERSHELL_TOOL=0).",
+         "Match both: \"matcher\": \"Bash|PowerShell\" (add Write|Edit if the hook also checks file writes), and "
+         "make the script read PowerShell commands too (Remove-Item -Recurse, not only rm -rf).",
+         "Reproduced on Claude Code 2.1.345 (2026-12-11): with the matcher Bash, a write through the PowerShell "
+         "tool never called the hook; asked six times to delete a file with a shell command, Claude did it "
+         "every time and the Bash hook never ran.", SYMPTOMS + "h26.html"),
+    Rule("AWD112", "HIGH", "Claude Code", "PreToolUse matcher names a tool but never selects it",
+         "Claude Code reads a matcher made only of letters, digits, _, -, spaces, commas and | as a list of exact, "
+         "case-sensitive tool names (spaces and commas between names are fine here, unlike Codex CLI), and "
+         "anything else as a JavaScript regular expression. So bash or Powershell never selects Bash or "
+         "PowerShell, and Bash\\|PowerShell (copied from a Markdown table, where | is written \\|) looks for one "
+         "tool named Bash|PowerShell. The hook never runs for the tool it names, and nothing says so.",
+         "Write the tool names as Claude Code spells them, joined by | or ,: \"matcher\": \"Bash|PowerShell\". "
+         "Copy it from a JSON file, not from a Markdown table.",
+         "Measured with Claude Code 2.1.345 (2026-12-11): with Bash\\|PowerShell and with bash|powershell the "
+         "hook ran for neither tool; with Bash|Powershell it did not run for the PowerShell tool; with (?i)bash it did not run for Bash; "
+         "Bash | PowerShell and Bash, PowerShell blocked, as the hooks documentation (Matcher patterns) says.",
+         CLAUDE_HOOKS_DOCS),
     Rule("AWD121", "HIGH", "any", "Downloads code and runs it",
          "The command pipes a download into a shell (curl | sh, iwr | iex). Whatever the server returns runs "
          "on your PC each time, without review.",
@@ -331,6 +354,29 @@ JA_RULES = {
                '"onFailure": "block" を付ける。',
                "Claude Code 2.1.310 は、日本語の名前のフォルダで書き込みを通した（2026-10-24）。Codex CLI でも同じ"
                "（2026-12-06）。"),
+    "AWD111": ("Claude Code の PreToolUse の matcher が、Bash に当たり、PowerShell に当たらない",
+               "Windows では、PowerShell ツールが claude.ai と Console のアカウントで既定で有効になり、Claude は"
+               " PowerShell を主なシェルとして使って、シェルの命令をそちらに回す。Bash に当たる（Monitor の命令にも"
+               "当たる）のに PowerShell に当たらない PreToolUse の matcher は、同じファイルに PowerShell の組が無ければ、"
+               "その命令では一度も動かず、何も知らせない。PowerShell ツールを切っている（CLAUDE_CODE_USE_POWERSHELL_TOOL=0）"
+               "ときは当てはまらない。",
+               '両方に当てる: "matcher": "Bash|PowerShell"（ファイルの書き込みも見るなら Write|Edit も足す）。'
+               "スクリプトも PowerShell の命令を読めるようにする（rm -rf だけでなく Remove-Item -Recurse も）。",
+               "Claude Code 2.1.345 で再現した（2026-12-11）。matcher が Bash だと、PowerShell ツールでの書き込みで"
+               "フックは呼ばれなかった。シェルの命令でファイルを消すよう6回頼むと、6回とも消え、Bash のフックは"
+               "一度も動かなかった。"),
+    "AWD112": ("Claude Code の PreToolUse の matcher に道具の名前を書いたのに、その道具に当たらない",
+               "Claude Code は、英数字・_・-・空白・,・| だけでできた matcher を道具の名前の並び（大文字と小文字を"
+               "区別する完全一致）として読み、それ以外の文字が入った matcher を JavaScript の正規表現として読む"
+               "（名前の間の空白と , は Claude Code では使える。Codex CLI とは違う）。そのため bash や Powershell は"
+               " Bash・PowerShell に当たらない。Bash\\|PowerShell（Markdown の表では | が \\| と書かれる）は、"
+               "Bash|PowerShell という名前の道具を1つ探す。書いた道具ではフックが一度も動かず、何も知らせない。",
+               '道具の名前を Claude Code の綴りのとおりに書き、| か , でつなぐ: "matcher": "Bash|PowerShell"。'
+               "Markdown の表からではなく、JSON のファイルから写す。",
+               "Claude Code 2.1.345 で測った（2026-12-11）。Bash\\|PowerShell と bash|powershell では、フックは"
+               "どちらの道具でも動かなかった。Bash|Powershell では、PowerShell ツールで動かなかった。"
+               "(?i)bash では、Bash で動かなかった。"
+               "Bash | PowerShell と Bash, PowerShell は、hooks の説明書（Matcher patterns）のとおり止めた。"),
     "AWD121": ("ダウンロードしたコードをそのまま実行している",
                "ダウンロードした中身を、そのままシェルに流している（curl | sh、iwr | iex）。サーバーが返した物が、毎回、"
                "読まれないまま PC で動く。",
@@ -443,6 +489,16 @@ JA_NOTES = {
     "the backslash makes | a plain character, so this matcher selects no tool":
         "\\ で | がただの文字になり、この matcher はどの道具にも当たらない",
     "Codex sends shell commands as Bash, also on Windows": "Codex は命令を、Windows でも Bash という名前で送る",
+    "a backslash puts this matcher on the regular-expression path, where \\| is a plain | character":
+        "\\ があるので正規表現として読まれ、\\| はただの | の文字になる",
+    "tool names are case-sensitive: Bash, PowerShell, Write, Edit, Read":
+        "道具の名前は大文字と小文字を区別する（Bash・PowerShell・Write・Edit・Read）",
+    "read as a regular expression, this matcher does not match the tool it names":
+        "正規表現として読まれ、書いてある道具の名前に当たらない",
+    "separate the names with | or , (with spaces only, it is one name)":
+        "名前は | か , で区切る（空白だけだと、全体で1つの名前になる）",
+    "JavaScript cannot read a flag group like (?i) with no colon, so this matcher selects no tool":
+        "JavaScript は (?i) のような : の無い指定を読めないので、この matcher はどの道具にも当たらない",
     "a backslash: Codex reads this matcher as a regular expression, and the backslash keeps it from selecting Bash":
         "\\ があるので Codex はこの matcher を正規表現として読み、\\ のせいで Bash に当たらない",
     "spaces or commas: Codex reads this matcher as a regular expression and keeps them in the names":
@@ -825,6 +881,78 @@ def secret_severity(src: Source) -> str:
     return "HIGH" if committed else "MEDIUM"
 
 
+# Claude Code matchers (hooks documentation, Matcher patterns): letters, digits, _, -, spaces, commas and | make a
+# list of exact, case-sensitive names split on | or , ; anything else is an unanchored JavaScript regex.
+CLAUDE_EXACT = re.compile(r"[A-Za-z0-9_\- ,|]+")
+CLAUDE_NAMED_TOOLS = ("Bash", "PowerShell", "Write", "Edit", "MultiEdit", "Read", "NotebookEdit")
+# (?i) with no colon: Python reads it, JavaScript cannot, and Claude Code 2.1.345 never ran a hook with (?i)bash.
+JS_UNREADABLE = re.compile(r"\(\?[aiLmsux]+\)")
+# Other syntax Python has and JavaScript lacks; not measured in Claude Code, so these matchers are not judged.
+PY_ONLY = re.compile(r"\(\?P[<=>]|\(\?#|\(\?>")
+
+
+def claude_matcher_selects(pattern: object, name: str) -> bool | None:
+    """Whether a Claude Code matcher selects a tool name. None when the pattern is not a string or not a regex Python
+    can read."""
+    if pattern is None or pattern in ("", "*"):
+        return True
+    if not isinstance(pattern, str):
+        return None
+    if CLAUDE_EXACT.fullmatch(pattern):
+        return name in [part.strip() for part in re.split(r"[|,]", pattern)]
+    if JS_UNREADABLE.search(pattern):
+        return False
+    if PY_ONLY.search(pattern):
+        return None
+    try:
+        return re.search(pattern, name) is not None
+    except re.error:
+        return None
+
+
+def awd112_note(m: str, missed: list[str]) -> str:
+    if JS_UNREADABLE.search(m):
+        return "JavaScript cannot read a flag group like (?i) with no colon, so this matcher selects no tool"
+    if "\\" in m:
+        return "a backslash puts this matcher on the regular-expression path, where \\| is a plain | character"
+    if CLAUDE_EXACT.fullmatch(m):
+        names = [part.strip().lower() for part in re.split(r"[|,]", m)]
+        if any(t.lower() in names for t in missed):
+            return "tool names are case-sensitive: Bash, PowerShell, Write, Edit, Read"
+        return "separate the names with | or , (with spaces only, it is one name)"
+    return "read as a regular expression, this matcher does not match the tool it names"
+
+
+def check_claude_matchers(scan: Scan, src: Source, data: dict) -> None:
+    hooks = data.get("hooks")
+    groups = hooks.get("PreToolUse") if isinstance(hooks, dict) else None
+    if not isinstance(groups, list):
+        return
+    env = data.get("env") if isinstance(data.get("env"), dict) else {}
+    ps_off = str(env.get("CLAUDE_CODE_USE_POWERSHELL_TOOL", "")).strip() == "0"
+    bash_only = []
+    ps_covered = False
+    for i, group in enumerate(groups):
+        if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
+            continue
+        m = group.get("matcher")
+        if claude_matcher_selects(m, "PowerShell"):
+            ps_covered = True
+        if not isinstance(m, str) or claude_matcher_selects(m, "Bash") is None:
+            continue
+        where = f"hooks.PreToolUse[{i}].matcher"
+        # a negative lookaround names a tool on purpose, to leave it out
+        named = [t for t in CLAUDE_NAMED_TOOLS if re.search(rf"\b{t}\b", m, re.I)] if "(?<!" not in m and "(?!" not in m else []
+        missed = [t for t in named if not claude_matcher_selects(m, t)]
+        if missed:
+            scan.findings.append(Finding("AWD112", src.shown, where, clip(m), note=awd112_note(m, missed)))
+        elif claude_matcher_selects(m, "Bash") and not claude_matcher_selects(m, "PowerShell"):
+            bash_only.append((where, m))
+    if not ps_covered and not ps_off:
+        for where, m in bash_only:
+            scan.findings.append(Finding("AWD111", src.shown, where, clip(m)))
+
+
 def check_claude(scan: Scan, src: Source, data: dict, home: Path | None) -> bool:
     """Returns True when the file has a PreToolUse hook."""
     if data.get("disableAllHooks") is True:
@@ -843,6 +971,7 @@ def check_claude(scan: Scan, src: Source, data: dict, home: Path | None) -> bool
     status = data.get("statusLine")
     if isinstance(status, dict) and isinstance(status.get("command"), str):
         check_command_text(scan, src, "statusLine.command", status["command"])
+    check_claude_matchers(scan, src, data)
     has_gate = False
     for event, where, hook in iter_hooks(data.get("hooks")):
         has_gate = has_gate or event == "PreToolUse"
