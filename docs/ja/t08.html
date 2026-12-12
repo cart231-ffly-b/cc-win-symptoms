@@ -38,8 +38,10 @@ if ($o -ne $want) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }
 <p>Windows PowerShell 5.1 は、BOM の無い .ps1 を UTF-8 ではなく ANSI コードページ（日本語なら 932）として読む。今のエディタの多くは BOM なしの UTF-8 で保存する。</p>
 <h2>直し方</h2>
 <p>日本語を含む .ps1 は UTF-8（BOM 付き）で保存する。または .ps1 を ASCII だけで書き、日本語は [char]0x65E5 のように組み立てる。</p>
-<pre><code>$t = [IO.File]::ReadAllText($path)
-[IO.File]::WriteAllText($path, $t, (New-Object System.Text.UTF8Encoding $true))</code></pre>
+<pre><code># Shift_JIS のファイルは、エラーで止まり、書き換えない（5.1 ではそのままで正しく動く）
+$utf8 = New-Object System.Text.UTF8Encoding $true, $true
+[IO.File]::WriteAllText($path, [IO.File]::ReadAllText($path, $utf8), $utf8)</code></pre>
+<p><strong>訂正（2026-12-13）:</strong> 2026-12-13 まで載せていたコードは、Shift_JIS で保存された .ps1 に流すと、エラーを出さずに日本語を � に変えて上書きしました。壊れた字は計算では戻せないので、流した人は控えか git の履歴から戻してください。</p>
 <div class="next-steps">
 <p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
 <p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>

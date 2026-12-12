@@ -188,8 +188,10 @@ if ($o -ne $want) { 'REPRODUCED' } else { 'NOT REPRODUCED' }
 
 Fix
 Save .ps1 files that contain non-ASCII text as UTF-8 with BOM, or keep scripts ASCII-only and build characters with [char]0x00E9.
-$t = [IO.File]::ReadAllText($path)
-[IO.File]::WriteAllText($path, $t, (New-Object System.Text.UTF8Encoding $true))
+# a file in an ANSI code page (Shift_JIS, 1252) stops with an error and is not changed
+$utf8 = New-Object System.Text.UTF8Encoding $true, $true
+[IO.File]::WriteAllText($path, [IO.File]::ReadAllText($path, $utf8), $utf8)
+Correction (2026-12-13): until 2026-12-13 this page showed code that overwrote a .ps1 saved in an ANSI code page such as Shift_JIS without an error, turning its non-ASCII characters into U+FFFD. The characters cannot be computed back, so if you ran it on such a file, restore the file from a backup or from git.
 
 t09
 A .cmd / .bat file runs its comment text as commands
@@ -1026,8 +1028,10 @@ if ($b.Length -eq 12) { 'CANNOT CHECK (the Edit did not happen: check that claud
 
 Fix
 Do whitespace-only replacements, and writes that must keep trailing spaces, with a script (PowerShell -replace or Python) instead of Edit or Write, then check the byte count or git diff. Say so in CLAUDE.md.
-$t = [IO.File]::ReadAllText('C:/work/case.txt')
-[IO.File]::WriteAllText('C:/work/case.txt', $t.Replace("`t", '  '))
+$enc = [Text.Encoding]::GetEncoding(28591)   # one byte per char: only the tabs change
+$t = $enc.GetString([IO.File]::ReadAllBytes('C:/work/case.txt'))
+if ($t.Contains([string][char]0)) { 'UTF-16: not changed' } else { [IO.File]::WriteAllBytes('C:/work/case.txt', $enc.GetBytes($t.Replace("`t", '  '))) }
+Correction (2026-12-13): until 2026-12-13 this page showed code that overwrote a file saved in an ANSI code page such as Shift_JIS without an error, turning its non-ASCII characters into U+FFFD. A UTF-8 file with a BOM lost the BOM. The characters cannot be computed back, so if you ran it on such a file, restore the file from a backup or from git.
 
 h24
 Claude Code's Grep returns No files found for a */ glob when searching below the working folder

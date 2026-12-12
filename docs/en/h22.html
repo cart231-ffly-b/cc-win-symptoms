@@ -40,8 +40,10 @@ if ($b.Length -eq 12) { &#x27;CANNOT CHECK (the Edit did not happen: check that 
 <p>Outside .md files, Edit and Write strip whitespace at the end of each line of the text they are given before writing (official issue #100296). A replacement made only of whitespace is all trailing, so it becomes empty and the replacement turns into a deletion.</p>
 <h2>Fix</h2>
 <p>Do whitespace-only replacements, and writes that must keep trailing spaces, with a script (PowerShell -replace or Python) instead of Edit or Write, then check the byte count or git diff. Say so in CLAUDE.md.</p>
-<pre><code>$t = [IO.File]::ReadAllText(&#x27;C:/work/case.txt&#x27;)
-[IO.File]::WriteAllText(&#x27;C:/work/case.txt&#x27;, $t.Replace(&quot;`t&quot;, &#x27;  &#x27;))</code></pre>
+<pre><code>$enc = [Text.Encoding]::GetEncoding(28591)   # one byte per char: only the tabs change
+$t = $enc.GetString([IO.File]::ReadAllBytes(&#x27;C:/work/case.txt&#x27;))
+if ($t.Contains([string][char]0)) { &#x27;UTF-16: not changed&#x27; } else { [IO.File]::WriteAllBytes(&#x27;C:/work/case.txt&#x27;, $enc.GetBytes($t.Replace(&quot;`t&quot;, &#x27;  &#x27;))) }</code></pre>
+<p><strong>Correction (2026-12-13):</strong> until 2026-12-13 this page showed code that overwrote a file saved in an ANSI code page such as Shift_JIS without an error, turning its non-ASCII characters into U+FFFD. A UTF-8 file with a BOM lost the BOM. The characters cannot be computed back, so if you ran it on such a file, restore the file from a backup or from git.</p>
 <div class="next-steps">
 <p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
 <p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>

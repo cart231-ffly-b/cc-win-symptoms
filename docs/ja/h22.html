@@ -40,8 +40,10 @@ if ($b.Length -eq 12) { &#x27;CANNOT CHECK (the Edit did not happen: check that 
 <p>Edit と Write は、.md 以外のファイルでは、渡された文字列の各行の末尾の空白（空白とタブ）を取り除いてから書く（公式 issue #100296）。置き換え先が空白だけだと全部が行末の空白とみなされて空になり、置き換えが削除になる。</p>
 <h2>直し方</h2>
 <p>空白だけの置き換えや、行末の空白を残したい書き込みは、Edit・Write ではなくスクリプト（PowerShell の -replace や Python）でやらせ、終わったらバイト数や git diff で確かめる。CLAUDE.md にもそう書く。</p>
-<pre><code>$t = [IO.File]::ReadAllText(&#x27;C:/work/case.txt&#x27;)
-[IO.File]::WriteAllText(&#x27;C:/work/case.txt&#x27;, $t.Replace(&quot;`t&quot;, &#x27;  &#x27;))</code></pre>
+<pre><code>$enc = [Text.Encoding]::GetEncoding(28591)   # 1文字=1バイトとして読み、タブのほかのバイトを変えない
+$t = $enc.GetString([IO.File]::ReadAllBytes(&#x27;C:/work/case.txt&#x27;))
+if ($t.Contains([string][char]0)) { &#x27;UTF-16: not changed&#x27; } else { [IO.File]::WriteAllBytes(&#x27;C:/work/case.txt&#x27;, $enc.GetBytes($t.Replace(&quot;`t&quot;, &#x27;  &#x27;))) }</code></pre>
+<p><strong>訂正（2026-12-13）:</strong> 2026-12-13 まで載せていたコードは、Shift_JIS のファイルに流すと、エラーを出さずに日本語を � に変えて上書きしました。BOM 付きの UTF-8 のファイルでは、BOM が消えました。壊れた字は計算では戻せないので、流した人は控えか git の履歴から戻してください。</p>
 <div class="next-steps">
 <p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
 <p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>

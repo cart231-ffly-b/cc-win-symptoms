@@ -169,6 +169,7 @@ T = {
         "check_slow": "25秒ほどかかります。",
         "why": "なぜ起きるか",
         "fix": "直し方",
+        "corrected": "訂正（2026-12-13）",
         "result": "作者の PC での結果",
         "gone": "作者の PC では、この確かめ方で Claude Code {until} までは再現し、{span} では再現しませんでした（{date} に確認{unchecked}）。",
         "gone_span": "{since}〜{checked}",
@@ -210,6 +211,7 @@ T = {
         "check_slow": "It takes about 25 seconds.",
         "why": "Why it happens",
         "fix": "Fix",
+        "corrected": "Correction (2026-12-13)",
         "result": "On the author's machine",
         "gone": "On the author's PC, this check reproduced through Claude Code {until} and did not reproduce in {span} (checked on {date}{unchecked}).",
         "gone_span": "{since}–{checked}",
@@ -534,6 +536,8 @@ def page(tr, lang):
     out.append(f'<h2>{e(t["why"])}</h2>\n<p>{e(d["why"])}</p>\n')
     fix_title = f'{t["fix"]}（onFailure: block）' if tr["id"] == "h01" and lang == "ja" else t["fix"]
     out.append(f'<h2>{e(fix_title)}</h2>\n<p>{linkify(d["fix"])}</p>\n<pre><code>{e(d["fixcode"])}</code></pre>\n')
+    if "corrected" in d:
+        out.append(f'<p><strong>{e(t["corrected"])}:</strong> {e(d["corrected"])}</p>\n')
     out.append(fix_steps(lang, tr["id"]))
     out.append(f'<h2>{e(t["result"])}</h2>\n<p class="result">{e(d["result"])}</p>\n<p class="note">{e(AUTHOR_ENV[lang])}</p>\n')
     out.append(f'<h2>{e(t["search"])}</h2>\n<ul class="tags">' + "".join(f"<li>{e(s)}</li>" for s in d["search"]) + "</ul>\n")
@@ -780,6 +784,7 @@ def write_llms():
             f"{t['why']}\n{d['why']}\n\n"
             f"{t['check']}\n{tr['check']}\n\n"
             f"{t['fix']}\n{d['fix']}\n{d['fixcode']}"
+            + (f"\n{t['corrected']}: {d['corrected']}" if "corrected" in d else "")
         )
     (DOCS / "llms-full.txt").write_text("\n\n".join(entries) + "\n", encoding="utf-8")
 

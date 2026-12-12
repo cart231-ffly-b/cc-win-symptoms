@@ -38,8 +38,10 @@ if ($o -ne $want) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }
 <p>Windows PowerShell 5.1 reads a .ps1 without a BOM using the ANSI code page, not UTF-8. Most editors now save UTF-8 without a BOM.</p>
 <h2>Fix</h2>
 <p>Save .ps1 files that contain non-ASCII text as UTF-8 with BOM, or keep scripts ASCII-only and build characters with [char]0x00E9.</p>
-<pre><code>$t = [IO.File]::ReadAllText($path)
-[IO.File]::WriteAllText($path, $t, (New-Object System.Text.UTF8Encoding $true))</code></pre>
+<pre><code># a file in an ANSI code page (Shift_JIS, 1252) stops with an error and is not changed
+$utf8 = New-Object System.Text.UTF8Encoding $true, $true
+[IO.File]::WriteAllText($path, [IO.File]::ReadAllText($path, $utf8), $utf8)</code></pre>
+<p><strong>Correction (2026-12-13):</strong> until 2026-12-13 this page showed code that overwrote a .ps1 saved in an ANSI code page such as Shift_JIS without an error, turning its non-ASCII characters into U+FFFD. The characters cannot be computed back, so if you ran it on such a file, restore the file from a backup or from git.</p>
 <div class="next-steps">
 <p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
 <p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
