@@ -46,6 +46,9 @@ AIRBAG_URL = "https://payhip.com/b/gmRG9"  # The Payhip page for Airbag. Empty: 
 # Japanese only). The same 7 symptoms /team/ links to. A line in the related list, not a box, so a page keeps at
 # most the Airbag box. The label says the page leads to a paid pack.
 TEAM_PAGES = ("h01", "h02", "h03", "h05", "h17", "h06", "c01")
+# Two more Japanese pages with the same line. /team/ does not list them: they are the ones Google shows most
+# (Search Console, 2026-11-12 to 12-09). The first page of the site has the line too.
+TEAM_ALSO = ("t01", "h11")
 TEAM_LABEL = "チームで Claude Code・Codex CLI を入れる担当者へ（有料のパックと無料の見本の案内）"
 # Assumed GitHub Pages address; change here if the repository lives elsewhere.
 BASE = "https://cart231-ffly-b.github.io/cc-win-symptoms/"
@@ -541,7 +544,7 @@ def page(tr, lang):
         rel.append(ZENN_ARTICLES[tr["id"]])
     if tr["id"] in HB_PAGES:
         rel.append((T[lang]["hb"], f"../hook-builder/index.html?lang={lang}"))
-    if lang == "ja" and tr["id"] in TEAM_PAGES:
+    if lang == "ja" and tr["id"] in TEAM_PAGES + TEAM_ALSO:
         rel.append((TEAM_LABEL, "../team/index.html"))
     out.append(f'<h2>{e(t["related"])}</h2>\n<ul><li>{doctor_link(lang)}</li>'
                + "".join(f'<li>{anchor(*link)}</li>' for link in rel) + "</ul>\n")
@@ -614,6 +617,7 @@ def root_index():
 <h1>{e(title)}</h1>
 <p class="lead">{e(t['lead'])}</p>
 <p><a href="en/index.html">English</a> · <a href="ja/index.html" hreflang="ja">日本語</a></p>
+<p lang="ja"><a href="team/index.html" hreflang="ja">{e(TEAM_LABEL)}</a></p>
 """ + foot("en", prefix=""))
 
 

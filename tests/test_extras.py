@@ -120,7 +120,7 @@ def test_symptom_pages_link_the_doctor_rule_that_cites_them(tmp_path, monkeypatc
                 assert f"{rule}" in steps, (lang, tr["id"])
 
 
-def test_team_page_is_copied_and_linked_from_its_7_japanese_pages_only(tmp_path, monkeypatch):
+def test_team_page_is_copied_and_linked_from_the_chosen_japanese_pages_only(tmp_path, monkeypatch):
     docs = build_into(tmp_path, monkeypatch)
     source = build.EXTRAS / "team" / "index.html"
     assert (docs / "team" / "index.html").read_bytes() == source.read_bytes()
@@ -129,7 +129,7 @@ def test_team_page_is_copied_and_linked_from_its_7_japanese_pages_only(tmp_path,
     assert link not in (docs / "en" / "index.html").read_text(encoding="utf-8")
     for tr in build.TRAPS:
         ja = (docs / "ja" / f"{tr['id']}.html").read_text(encoding="utf-8")
-        assert (link in ja) == (tr["id"] in build.TEAM_PAGES), tr["id"]
+        assert ja.count(link) == (1 if tr["id"] in build.TEAM_PAGES + build.TEAM_ALSO else 0), tr["id"]
         assert link not in (docs / "en" / f"{tr['id']}.html").read_text(encoding="utf-8"), tr["id"]
     # /team/ links to the same pages that link back, and they exist.
     linked = set(re.findall(r'href="\.\./ja/([a-z][0-9]+)\.html"', source.read_text(encoding="utf-8")))
@@ -137,6 +137,18 @@ def test_team_page_is_copied_and_linked_from_its_7_japanese_pages_only(tmp_path,
     for page_id in linked:
         assert (docs / "ja" / f"{page_id}.html").is_file(), page_id
     assert build.BASE + "team/index.html" in (docs / "sitemap.xml").read_text(encoding="utf-8")
+
+
+def test_first_page_and_the_2_most_shown_pages_link_team_as_a_paid_page(tmp_path, monkeypatch):
+    docs = build_into(tmp_path, monkeypatch)
+    assert build.TEAM_ALSO == ("t01", "h11") and not set(build.TEAM_ALSO) & set(build.TEAM_PAGES)
+    for path, href in (("index.html", "team/index.html"), ("ja/t01.html", "../team/index.html"),
+                       ("ja/h11.html", "../team/index.html")):
+        text = (docs / path).read_text(encoding="utf-8")
+        labels = re.findall(rf'<a href="{re.escape(href)}"[^>]*>(.*?)</a>', text)
+        assert labels == [build.TEAM_LABEL], path
+        assert (docs / path).parent.joinpath(href).resolve() == (docs / "team" / "index.html").resolve()
+    assert "有料" in build.TEAM_LABEL  # the reader knows before the click that a paid pack is ahead
 
 
 def test_team_page_shows_the_pack_before_the_free_sample(tmp_path, monkeypatch):
