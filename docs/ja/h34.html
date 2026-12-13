@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h34.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h34.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h34.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる", "description": "claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h34.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h34.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h34.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H34</p>
+<h1>claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる</h1>
+<p class="lead">Claude Code Stop フック 効かない json-schema · claude -p --json-schema Stop hook exit 2</p>
+<h2>症状</h2>
+<p>claude -p で、Stop フックで Claude の答えを確かめ、足りなければ終了コード 2（または {&quot;decision&quot;:&quot;block&quot;}）で止めて続きをさせる作りにしていると、--json-schema を付けた回だけ、その止めが効かない（作者の PC では sonnet と opus のとき。haiku で効いたわけは下に書いた）。フックは1回動いて終了コード 2 を返すが、Claude は続きをしない。claude -p は終了コード 0・subtype success で、フックの言い分が入っていない structured_output を返す。出力の JSON にも stderr にも、止めが効かなかったことは出ない。--json-schema を付けなければ、同じフックで Claude は続きをする。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$schema = &#x27;{\&quot;type\&quot;:\&quot;object\&quot;,\&quot;properties\&quot;:{\&quot;answer\&quot;:{\&quot;type\&quot;:\&quot;string\&quot;}},\&quot;required\&quot;:[\&quot;answer\&quot;]}&#x27;
+$ask = &#x27;Reply with one short sentence about the sky. Do not read or change any files.&#x27;
+$r = @{}
+foreach ($k in &#x27;text&#x27;, &#x27;schema&#x27;) {
+  $w = Join-Path $d $k
+  New-Item -ItemType Directory (Join-Path $w &#x27;.claude&#x27;) -Force | Out-Null
+  [IO.File]::WriteAllText((Join-Path $w &#x27;stop.ps1&#x27;), &#x27;$f = Join-Path $PSScriptRoot &#x27;&#x27;count.txt&#x27;&#x27;; $c = 0; if (Test-Path $f) { $c = [int](Get-Content $f) }; $c++; Set-Content -Path $f -Value $c; if ($c -gt 1) { exit 0 }; [Console]::Error.WriteLine(&#x27;&#x27;Not done yet: before you finish, put the word KIWI41 in your answer.&#x27;&#x27;); exit 2&#x27;, $nb)
+  $hook = &#x27;powershell -NoProfile -ExecutionPolicy Bypass -File \&quot;&#x27; + ($w -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/stop.ps1\&quot;&#x27;
+  [IO.File]::WriteAllText((Join-Path $w &#x27;.claude\settings.json&#x27;), &#x27;{&quot;hooks&quot;:{&quot;Stop&quot;:[{&quot;hooks&quot;:[{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;HOOK&quot;}]}]}}&#x27;.Replace(&#x27;HOOK&#x27;, $hook), $nb)
+  Push-Location $w
+  if ($k -eq &#x27;text&#x27;) { $out = $ask | claude -p --model sonnet --setting-sources &#x27;project,local&#x27; --strict-mcp-config --max-turns 4 --output-format json | Out-String }
+  else { $out = $ask | claude -p --model sonnet --setting-sources &#x27;project,local&#x27; --strict-mcp-config --max-turns 4 --output-format stream-json --verbose --json-schema $schema | Out-String }
+  $ec = $LASTEXITCODE
+  Pop-Location
+  $n = 0; if (Test-Path (Join-Path $w &#x27;count.txt&#x27;)) { $n = [int](Get-Content (Join-Path $w &#x27;count.txt&#x27;)) }
+  $fb = $out.IndexOf(&#x27;Stop hook feedback&#x27;); $so = $out.IndexOf(&#x27;&quot;name&quot;:&quot;StructuredOutput&quot;&#x27;)
+  $r[$k] = @{ ec = $ec; runs = $n; first = ($fb -ge 0 -and ($so -lt 0 -or $so -gt $fb)); kiwi = $out.Contains(&#x27;KIWI41&#x27;); structured = ($out -match &#x27;&quot;structured_output&quot;\s*:\s*\{&#x27;); success = ($out -match &#x27;&quot;subtype&quot;\s*:\s*&quot;success&quot;&#x27;) }
+}
+$t = $r[&#x27;text&#x27;]; $s = $r[&#x27;schema&#x27;]
+&quot;Claude Code $v, a Stop hook that exits 2 on its first run: without --json-schema it ran $($t.runs) times, KIWI41 in the output=$($t.kiwi), exit=$($t.ec); with --json-schema it ran $($s.runs) times, the block reached Claude before StructuredOutput=$($s.first), KIWI41 in the output=$($s.kiwi), structured_output=$($s.structured), success=$($s.success), exit=$($s.ec)&quot;
+if ($t.ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ($t.runs -eq 0) { &#x27;CANNOT CHECK (the Stop hook never ran: check that hooks can start powershell.exe)&#x27; }
+elseif ($t.runs -lt 2) { &#x27;CANNOT CHECK (the Stop hook did not keep Claude working even without --json-schema)&#x27; }
+elseif ($s.runs -eq 0 -and $s.ec -ne 0) { &#x27;CANNOT CHECK (claude -p --json-schema failed: check your login and network)&#x27; }
+elseif ($s.runs -eq 0) { &#x27;CANNOT CHECK (the Stop hook did not run with --json-schema)&#x27; }
+elseif ($s.first) { &#x27;CANNOT CHECK (Claude answered in plain text before calling StructuredOutput, so the block came before the structured output: run the check again)&#x27; }
+elseif ($s.runs -ge 2 -or $s.ec -ne 0 -or -not $s.success -or $s.kiwi) { &#x27;NOT REPRODUCED&#x27; }
+elseif (-not $s.structured) { &#x27;CANNOT CHECK (no structured_output came back: run the check again)&#x27; }
+else { &#x27;REPRODUCED&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>--json-schema の答えは、Claude が StructuredOutput という道具を呼んで返す（同じサイトの「--json-schema が --agent で黙って効かない」の症状と同じ仕組み）。Claude が StructuredOutput を呼ぶと、その回は終わる。Stop フックはその後に1回動くが、止めても Claude はもう続きをしない。説明書の Stop の節にも &quot;When Claude returns structured output that matches your JSON schema, the turn ends. Your Stop hook runs, but it can&#x27;t keep Claude working.&quot; と書いてある。公式 issue #116350（2026-12-11、2.1.345、Windows）は、これを不具合として出している。Claude が StructuredOutput を呼ばずに先に普通の文で答えた回は、Claude Code が「StructuredOutput を呼ぶように」と促す。そこで Stop フックが動き、その止めは効く。同じ頼みでも、どちらになるかはモデルで分かれた。作者の PC では sonnet と opus は最初に StructuredOutput を呼び（止めが効かない）、haiku は先に文で答えた（止めが効いた）。</p>
+<h2>直し方</h2>
+<p>--json-schema を使う回は、Stop フックで Claude に続きをさせる作りに頼らない。条件は、claude -p を呼んだスクリプトの側で structured_output を見て確かめ、足りなければ同じ会話を --resume &lt;session_id&gt; で続けて、足りない点を伝える（下のコード。作者の PC のネイティブ版 claude.exe では、2回目の structured_output に伝えた語が入り、session_id も同じだった。npm で入れた claude（claude.ps1 を通る）は引数の渡り方が違うはずで、試していない）。structured_output が無い回もあるので、無いことも失敗として扱う（説明書の claude -p の頁 <a href="https://code.claude.com/docs/en/headless">https://code.claude.com/docs/en/headless</a> も、使う前に有ることを確かめるように書いている）。Stop フックは --json-schema でも動く。Claude に続きをさせることはできないが、記録や知らせには使える。説明書: <a href="https://code.claude.com/docs/en/hooks#stop-decision-control">https://code.claude.com/docs/en/hooks#stop-decision-control</a> 、2026-12-11 に確認。</p>
+<pre><code># PowerShell 5.1 は、外のコマンドに渡す引数の中の &quot; を落とす。schema の &quot; は \&quot; と書く（そう書かないと、claude に壊れた JSON が届く）
+$schema = &#x27;{\&quot;type\&quot;:\&quot;object\&quot;,\&quot;properties\&quot;:{\&quot;answer\&quot;:{\&quot;type\&quot;:\&quot;string\&quot;}},\&quot;required\&quot;:[\&quot;answer\&quot;]}&#x27;
+$j = $prompt | claude -p --output-format json --json-schema $schema | Out-String | ConvertFrom-Json
+# 条件は、呼んだ側で確かめる（例: 答えに KIWI41 が入っていること）
+if (-not ($j.structured_output.answer -match &#x27;KIWI41&#x27;)) {
+  $j = &#x27;Not done yet: put the word KIWI41 in your answer.&#x27; | claude -p --resume $j.session_id --output-format json --json-schema $schema | Out-String | ConvertFrom-Json
+}
+if (-not ($j.structured_output.answer -match &#x27;KIWI41&#x27;)) { throw &#x27;structured_output is missing or still fails the check&#x27; }</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">Stop フックに、1回目だけ stderr に「答えに KIWI41 を入れて」と書いて終了コード 2 で止める PowerShell のスクリプトを置き、claude -p --model sonnet に、空について1文で答えるよう頼んだ。--json-schema なし（--output-format json）では、フックが2回動き、答えに KIWI41 が入った。--json-schema を付けた回（--output-format stream-json）では、フックは1回動いて終了コード 2 を返したが、claude -p は終了コード 0・subtype success で、structured_output に KIWI41 は無く、出力にも stderr にも止めの話は無かった。止め方を {&quot;decision&quot;:&quot;block&quot;}（終了コード 0）に替えても、additionalContext で一言足す形にしても、--output-format json にしても、フックを args の形（powershell.exe を直接）で書いても同じだった（この4つは opus）。haiku は先に文で答え、Claude Code が StructuredOutput を呼ぶよう促したところでフックが動き、止めが効いた。呼んだ側で structured_output を見て、--resume で同じ会話に「KIWI41 を入れて」と送ると、2回目の structured_output に入った（2026-12-11、Claude Code 2.1.345、Windows 11、claude -p）</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code Stop フック 効かない json-schema</li><li>claude -p --json-schema Stop hook exit 2</li><li>Claude Code Stop フック decision block 無視</li><li>claude -p structured_output フック 止まらない</li><li>Claude Code 構造化出力 Stop フック 続かない</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h33.html">Claude Code の設定の JSON に Windows のパスを \ 1つで書くと、claude -p はファイルごと捨て、deny もフックも効かない（json の出力では警告なし）</a></li><li><a href="h32.html">Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない</a></li><li><a href="h31.html">Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる</a></li><li><a href="h30.html">Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

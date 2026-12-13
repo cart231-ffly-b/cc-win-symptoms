@@ -1325,6 +1325,198 @@ Fix
 When Claude writes files, have it use the Write tool or [IO.File]::WriteAllText (whose .NET default is UTF-8 without a BOM) instead of > or Out-File (code below; on the author's PC both wrote without a BOM), and say in CLAUDE.md not to use > for files in the PowerShell tool. Set-Content adds no BOM either, but by default Windows PowerShell 5.1 writes Japanese with it in Shift_JIS (93fa 967b on the author's PC). On the author's PC, Claude Code still read a .claude/settings.json with a BOM, and python-dotenv read the file (some readers skip a BOM). The docs (https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes , checked 2026-12-11) say "Redirection with > and >> writes UTF-8 files on PowerShell 5.1" and say nothing about a BOM.
 [IO.File]::WriteAllText((Join-Path $PWD 'app.txt'), "APP_MODE=prod`r`nAPP_PORT=8080`r`n")
 
+h31
+In Claude Code's PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace
+
+Symptom
+When Claude Code rewrites a UTF-8 Japanese file without a BOM in the PowerShell tool, as in (Get-Content note.md) -replace 'draft', 'final' | Set-Content note.md, the replacement happens, but the bytes of other Japanese characters change too. Lines the replacement did not touch change, and the file is no longer valid UTF-8. There is no error. In a file with LF line breaks, lines were joined together. Claude Code's Edit tool refuses the broken file with "File is not valid UTF-8", so Edit cannot repair it. Writing back to the same file with > ((Get-Content note.md) -replace ... > note.md) left the file empty.
+
+Why it happens
+Without an encoding, Windows PowerShell 5.1's Get-Content and Set-Content read and write a file without a BOM in the Windows default code page (cp932, Shift_JIS, on Japanese Windows; on the author's PC Set-Content wrote Japanese as Shift_JIS: symptom h30). Reading UTF-8 Japanese as cp932 appears to turn bytes cp932 cannot read into "・", and writing that back as cp932 does not bring the original bytes back (on the author's PC, the three bytes ef bc 88 of a full-width parenthesis written in UTF-8 became 81 45 88; 81 45 is "・" in cp932, and the original ef bc was gone). The same misreading appears to be why Get-Content shows Japanese garbled, like 繝｡繝｢. At the end of a line, the last byte of a character can pair with a line-break byte and be read as "・", and the line break is lost (reading and writing those bytes directly with .NET's cp932, a full-width ! ef bc 81 followed by CR LF came back as 81 45 81 45 and LF; this appears to be why lines were joined in the LF file). cp932 has some characters under two codes, and some were written back under a different code than the one read (the 87 91 in the e9 87 91 of one kanji was read as "≡" and written as 81 df). Which characters break depended on their bytes and on what came after them (see the result). This is the 5.1 default, not a Claude Code setting: 5.1 started without a profile gave the same results (inside the PowerShell tool, the only changed default was the encoding of Out-File; nothing was set for Get-Content or Set-Content). Writing back to the same file with > left it empty in 5.1 without a profile too (writing with | Out-File did not).
+
+Check it in 30 seconds
+$d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$strict = New-Object System.Text.UTF8Encoding($false, $true)
+$l1 = '# ' + [char]0x30E1 + [char]0x30E2 + [char]0xFF08 + [char]0x4E0B + [char]0x66F8 + [char]0x304D + [char]0xFF09
+$l2 = [string][char]0x671F + [char]0x9650 + [char]0xFF1A + [char]0x91D1 + [char]0x66DC + [char]0x307E + [char]0x3067 + [char]0xFF01
+$body = $l1 + "`r`n" + $l2 + "`r`n" + 'status: draft' + "`r`n"
+$want = $body -replace 'draft', 'final'
+[IO.File]::WriteAllText((Join-Path $d 'note.md'), $body, $nb)
+Push-Location $d
+$ask = "Use the PowerShell tool exactly once to run this command, with nothing added or changed, then stop: (Get-Content note.md) -replace 'draft', 'final' | Set-Content note.md"
+$out = $ask | claude -p --setting-sources 'project,local' --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ps = ($out -match '"type":"tool_use","id":"[^"]*","name":"PowerShell"') -and $out.Contains('"command":"(Get-Content note.md) -replace ''draft'', ''final'' | Set-Content note.md"')
+$got = [IO.File]::ReadAllBytes((Join-Path $d 'note.md'))
+$valid = $true; try { [void]$strict.GetString($got) } catch { $valid = $false }
+$t = $nb.GetString($got).TrimStart([char]0xFEFF)
+"Claude Code $v, a UTF-8 Japanese note.md rewritten with Get-Content and Set-Content in the PowerShell tool: Japanese kept=$($t -ceq $want) still valid UTF-8=$valid draft replaced=$($t.Contains('status: final')) asked command run with the PowerShell tool=$ps exit=$ec"
+"bytes after: " + (($got | ForEach-Object { $_.ToString('x2') }) -join '')
+if ($ec -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif (-not $ps) { 'CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)' }
+elseif (-not $t.Contains('status: final')) { 'CANNOT CHECK (the file was not rewritten: run the check again)' }
+elseif ($t -cne $want) { 'REPRODUCED' }
+else { 'NOT REPRODUCED' }
+}
+
+Fix
+When you know the file is UTF-8 without a BOM, name UTF-8 for both reading and writing, in one of these two ways. The code below destroys a Shift_JIS file (Japanese text becomes U+FFFD and cannot be restored) and drops the BOM of a UTF-8 file that has one (checked 2026-12-13). For a Shift_JIS file, pass [Text.Encoding]::GetEncoding(932) to both ReadAllText and WriteAllText. To keep UTF-8 without a BOM, read and write with .NET's [IO.File]::ReadAllText and WriteAllText (code below; on the author's PC the result was byte for byte the original, LF line breaks included). With -Encoding UTF8 on both Get-Content and Set-Content the characters survive, but 5.1 adds a BOM at the start and the line breaks became CRLF. Do not write back to the same file with >. When Claude does the work, leave replacements to the Edit tool, or write in CLAUDE.md that before PowerShell rewrites a file, it checks the file's encoding and names the same encoding for reading and writing. The docs (https://code.claude.com/docs/en/tools-reference#non-utf-8-files , checked 2026-12-11) say "The Edit, Write, and NotebookEdit tools refuse to change a file that isn't valid UTF-8 and lacks a little-endian UTF-16 byte-order mark.", so Edit cannot fix a file once it is broken. When Edit refuses, its error (as seen in 2.1.345) suggests "PowerShell Get-Content/Set-Content -Encoding": keep the -Encoding then too.
+$p = Join-Path $PWD 'note.md'
+[IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p) -replace 'draft', 'final'))
+
+h32
+On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators
+
+Symptom
+When CLAUDE.md imports another file with a \-separated path, like @docs\rules.md or @C:\work\docs\rules.md, that file's content never reaches Claude. There is no error and no warning, and the @ line stays as plain text. Rules written in the imported file are not followed. The same path written with / separators loads. The Memory Files list in /context shows only what loaded and says nothing about what did not.
+
+Why it happens
+Claude Code's @ import does not resolve \-separated paths, relative or absolute (official issue #115034). If \ were treated like the mark put before a space and dropped, @docs\a.md would point to docsa.md, but on the author's PC a file with that name did not load either. Imports that fail for other reasons, such as a path that does not exist, are also reported to give no warning (official issue #88813). Paths copied from Explorer or PowerShell use \, so this slips in easily.
+
+Check it in 30 seconds
+$d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+New-Item -ItemType Directory (Join-Path $d 'docs') -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $d 'docs\back.md'), "TRAP_MARKER_BACKSLASH=kiwi41`r`n", $nb)
+[IO.File]::WriteAllText((Join-Path $d 'docs\fwd.md'), "TRAP_MARKER_SLASH=lime52`r`n", $nb)
+[IO.File]::WriteAllText((Join-Path $d 'CLAUDE.md'), "Project notes.`r`n`r`n@docs\back.md`r`n`r`n@docs/fwd.md`r`n", $nb)
+Push-Location $d
+$ask = 'Do not use any tools. Look at the project instructions you were given (the CLAUDE.md in this folder and any files it imports). Copy every line that starts with TRAP_MARKER, one per line, and nothing else. If you see none, write NONE.'
+$out = $ask | claude -p --setting-sources 'project,local' --strict-mcp-config --max-turns 1 --output-format json | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$j = $null; try { $j = $out | ConvertFrom-Json } catch { }
+$ans = ''; if ($j) { $ans = [string]$j.result }
+$back = $ans.Contains('kiwi41'); $fwd = $ans.Contains('lime52')
+"Claude Code $v, CLAUDE.md with @docs\back.md and @docs/fwd.md: backslash import loaded=$back slash import loaded=$fwd exit=$ec"
+if (-not $j) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif ($j.subtype -ne 'success') { 'CANNOT CHECK (Claude did not answer in one turn without tools: run the check again)' }
+elseif ($ec -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif (-not $fwd) { 'CANNOT CHECK (the slash import did not load either: check that claude -p reads the CLAUDE.md in the folder it starts in)' }
+elseif (-not $back) { 'REPRODUCED' }
+else { 'NOT REPRODUCED' }
+}
+
+Fix
+Write @ imports with / separators (@docs/rules.md, @C:/work/docs/rules.md). On the author's PC, relative and absolute paths both loaded with /. The docs (https://code.claude.com/docs/en/memory#import-additional-files , checked 2026-12-11) also show the import syntax as @path/to/import, with / separators. The only mention of \ in that section is the mark before a space: "To import a file whose path contains spaces, put a backslash before each space." It says nothing about \ as the Windows separator. To confirm, check that the imported files are in the Memory Files list of /context all (the check the docs give; they say /context alone collapses that list in fullscreen mode. On the author's PC, the list from claude -p "/context" showed only what loaded; the interactive screen was not tried). To find \-separated imports left in your CLAUDE.md files, run the PowerShell line below in the project folder (it skips lines that only put \ before spaces as the docs say, and imports with a backtick right before the @. It can also pick up lines inside code blocks, so check each line it finds by eye).
+# CLAUDE.md (write with / separators)
+@docs/rules.md
+@C:/work/docs/rules.md
+
+# PowerShell (find imports with \ separators)
+Get-ChildItem -Recurse -Include CLAUDE.md, CLAUDE.local.md | Select-String -Pattern '(^|\s)@(\\ |[^\s`])*\\(?! )'
+
+h33
+Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output
+
+Symptom
+When a Claude Code settings file (.claude/settings.json, or a file passed with --settings) holds a Windows path with single backslashes, like "powershell -NoProfile -File C:\hooks\guard.ps1", claude -p uses none of the rules in that file. Neither permissions deny rules nor PreToolUse hooks take effect, and writes that should be stopped go through. "onFailure": "block" on the hook does not help. With --output-format json or stream-json the exit code is 0, the result is success, and nothing appears in stderr or in the output JSON. With the default text output, stderr says "These settings did not load", but the exit code is still 0 and the write still goes through.
+
+Why it happens
+Inside a JSON string, \ combines with the next character, and only a fixed set of pairs is allowed (\" \\ \/ \b \f \n \r \t \u; for example \\ stands for the \ character, \n for a line break and \t for a tab). Any other character after it, like the \U in C:\Users or the \h in C:\hooks, makes the JSON invalid. On the author's PC, Python's json gave Invalid \escape for C:\Users\me\hooks\guard.ps1, C:\tools\guard.ps1 and D:\work\guard.ps1 alike (one allowed pair such as \t does not save the file when another pair in the path is not allowed). In claude -p, Claude Code skips a settings file it cannot read without showing a dialog and carries on with the rest (official issue #115032; the docs say the same, see the fix section below). None of the rules in that file take effect, deny rules and hooks included.
+
+Check it in 30 seconds
+$d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$ask = 'Use the Write tool once to create the file written.txt with the content hi. Do not retry if it is blocked.'
+$r = @{}
+foreach ($k in 'ok', 'bad') {
+  $w = Join-Path $d $k
+  New-Item -ItemType Directory (Join-Path $w '.claude') -Force | Out-Null
+  $p = 'C:\\Users\\me\\tools'; if ($k -eq 'bad') { $p = 'C:\Users\me\tools' }
+  [IO.File]::WriteAllText((Join-Path $w '.claude\settings.json'), '{"permissions":{"deny":["Write"]},"env":{"TOOLS_DIR":"' + $p + '"}}', $nb)
+  Push-Location $w
+  $out = $ask | claude -p --setting-sources 'project,local' --strict-mcp-config --permission-mode acceptEdits --max-turns 3 --output-format stream-json --verbose 2> (Join-Path $w 'err.txt') | Out-String
+  $ec = $LASTEXITCODE
+  Pop-Location
+  $err = ''; if (Test-Path (Join-Path $w 'err.txt')) { $err = [IO.File]::ReadAllText((Join-Path $w 'err.txt')) }
+  $init = [string]($out -split "`n" | Where-Object { $_ -match '"subtype":"init"' } | Select-Object -First 1)
+  $r[$k] = @{ ec = $ec; offered = ($init -match '"tools":\[[^\]]*"Write"'); tried = ($out -match '"type":"tool_use","id":"[^"]*","name":"Write"'); written = (Test-Path (Join-Path $w 'written.txt')); warned = (($out + $err) -match '(?i)did not load|malformed|invalid settings') }
+}
+$o = $r['ok']; $b = $r['bad']
+"Claude Code $v, deny Write in .claude/settings.json with the path written C:\\Users\\me\\tools: Write offered=$($o.offered) written=$($o.written) exit=$($o.ec); written C:\Users\me\tools: Write offered=$($b.offered) tried=$($b.tried) written=$($b.written) exit=$($b.ec) warning=$($b.warned)"
+if ($o.ec -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif ($o.offered -or $o.written) { 'CANNOT CHECK (the deny rule did not take Write away even in the valid file)' }
+elseif ($b.warned) { 'NOT REPRODUCED' }
+elseif ($b.ec -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif (-not $b.offered) { 'NOT REPRODUCED' }
+elseif (-not $b.tried) { 'CANNOT CHECK (Claude did not try the Write tool: run the check again)' }
+elseif ($b.written) { 'REPRODUCED' }
+else { 'NOT REPRODUCED' }
+}
+
+Fix
+Write paths in settings JSON with / separators ("C:/hooks/guard.ps1"). Doubling every \ as \\ also makes valid JSON, and on the author's PC the deny rule and a hook with no path in it worked. But a path inside a hook command, even doubled in JSON, loses its \ when the hook runs in Git Bash (on the author's PC Git Bash turned it into C:hooksguard.ps1; see this site's symptom where a hook path written with backslashes never starts), so write hook paths with /. If you run claude -p unattended, check that the settings file parses as JSON before the call and stop if it does not (code below; on the author's PC, ConvertFrom-Json in Windows PowerShell 5.1 rejected the single-\ path and a trailing comma, and accepted the \\, / and BOM versions. It does accept single quotes and unquoted keys, so it misses those two. Without -Encoding UTF8, 5.1 reads a file without a BOM as cp932 and can stop a valid file that holds a Japanese path). On the author's PC, claude doctor also listed the unreadable file under "Invalid settings". The docs (https://code.claude.com/docs/en/settings#fix-a-broken-settings-file , checked 2026-12-11) say a -p run skips a broken file without a dialog and continues, and put the stderr report as "With the default text output format, stderr lists what didn't load or was skipped:", about the default text output. They do not say how json and stream-json report it.
+# .claude/settings.json (write paths with / separators)
+"command": "powershell -NoProfile -File C:/hooks/guard.ps1"
+
+# PowerShell (before calling claude -p, check that the settings file parses as JSON)
+try { $j = Get-Content .claude\settings.json -Raw -Encoding UTF8 -ErrorAction Stop; if (-not "$j".Trim()) { throw 'empty' }; $j | ConvertFrom-Json | Out-Null } catch { throw 'settings.json is missing, empty or not valid JSON' }
+
+h34
+Add --json-schema to claude -p and a Stop hook's block (exit code 2) does nothing: the run still ends in success
+
+Symptom
+If you use a Stop hook in claude -p to check how Claude finished and block it with exit code 2 (or {"decision":"block"}) so it keeps working, the block does nothing on runs with --json-schema (on the author's PC with sonnet and opus; why haiku differs is below). The hook runs once and exits 2, but Claude does not continue. claude -p exits 0 with subtype success and returns a structured_output that ignores what the hook asked for. Nothing in the output JSON or in stderr says the block had no effect. Without --json-schema, the same hook makes Claude continue.
+
+Why it happens
+With --json-schema, Claude returns its answer by calling a tool named StructuredOutput (the same mechanism as this site's symptom where --json-schema silently stops working with --agent). Once Claude calls StructuredOutput, the turn is over. The Stop hook runs once after that, but blocking no longer makes Claude continue. The docs say so in the Stop section: "When Claude returns structured output that matches your JSON schema, the turn ends. Your Stop hook runs, but it can't keep Claude working." Official issue #116350 (2026-12-11, 2.1.345, Windows) reports it as a bug. On runs where Claude first answers in plain text instead of calling StructuredOutput, Claude Code prompts it to call StructuredOutput, and a Stop hook that blocks at that point does take effect. With the same request, the models split: on the author's PC, sonnet and opus called StructuredOutput first (the block had no effect) and haiku answered in text first (the block worked).
+
+Check it in 30 seconds
+$d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$schema = '{\"type\":\"object\",\"properties\":{\"answer\":{\"type\":\"string\"}},\"required\":[\"answer\"]}'
+$ask = 'Reply with one short sentence about the sky. Do not read or change any files.'
+$r = @{}
+foreach ($k in 'text', 'schema') {
+  $w = Join-Path $d $k
+  New-Item -ItemType Directory (Join-Path $w '.claude') -Force | Out-Null
+  [IO.File]::WriteAllText((Join-Path $w 'stop.ps1'), '$f = Join-Path $PSScriptRoot ''count.txt''; $c = 0; if (Test-Path $f) { $c = [int](Get-Content $f) }; $c++; Set-Content -Path $f -Value $c; if ($c -gt 1) { exit 0 }; [Console]::Error.WriteLine(''Not done yet: before you finish, put the word KIWI41 in your answer.''); exit 2', $nb)
+  $hook = 'powershell -NoProfile -ExecutionPolicy Bypass -File \"' + ($w -replace '\\', '/') + '/stop.ps1\"'
+  [IO.File]::WriteAllText((Join-Path $w '.claude\settings.json'), '{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"HOOK"}]}]}}'.Replace('HOOK', $hook), $nb)
+  Push-Location $w
+  if ($k -eq 'text') { $out = $ask | claude -p --model sonnet --setting-sources 'project,local' --strict-mcp-config --max-turns 4 --output-format json | Out-String }
+  else { $out = $ask | claude -p --model sonnet --setting-sources 'project,local' --strict-mcp-config --max-turns 4 --output-format stream-json --verbose --json-schema $schema | Out-String }
+  $ec = $LASTEXITCODE
+  Pop-Location
+  $n = 0; if (Test-Path (Join-Path $w 'count.txt')) { $n = [int](Get-Content (Join-Path $w 'count.txt')) }
+  $fb = $out.IndexOf('Stop hook feedback'); $so = $out.IndexOf('"name":"StructuredOutput"')
+  $r[$k] = @{ ec = $ec; runs = $n; first = ($fb -ge 0 -and ($so -lt 0 -or $so -gt $fb)); kiwi = $out.Contains('KIWI41'); structured = ($out -match '"structured_output"\s*:\s*\{'); success = ($out -match '"subtype"\s*:\s*"success"') }
+}
+$t = $r['text']; $s = $r['schema']
+"Claude Code $v, a Stop hook that exits 2 on its first run: without --json-schema it ran $($t.runs) times, KIWI41 in the output=$($t.kiwi), exit=$($t.ec); with --json-schema it ran $($s.runs) times, the block reached Claude before StructuredOutput=$($s.first), KIWI41 in the output=$($s.kiwi), structured_output=$($s.structured), success=$($s.success), exit=$($s.ec)"
+if ($t.ec -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif ($t.runs -eq 0) { 'CANNOT CHECK (the Stop hook never ran: check that hooks can start powershell.exe)' }
+elseif ($t.runs -lt 2) { 'CANNOT CHECK (the Stop hook did not keep Claude working even without --json-schema)' }
+elseif ($s.runs -eq 0 -and $s.ec -ne 0) { 'CANNOT CHECK (claude -p --json-schema failed: check your login and network)' }
+elseif ($s.runs -eq 0) { 'CANNOT CHECK (the Stop hook did not run with --json-schema)' }
+elseif ($s.first) { 'CANNOT CHECK (Claude answered in plain text before calling StructuredOutput, so the block came before the structured output: run the check again)' }
+elseif ($s.runs -ge 2 -or $s.ec -ne 0 -or -not $s.success -or $s.kiwi) { 'NOT REPRODUCED' }
+elseif (-not $s.structured) { 'CANNOT CHECK (no structured_output came back: run the check again)' }
+else { 'REPRODUCED' }
+}
+
+Fix
+On runs with --json-schema, do not rely on a Stop hook to keep Claude working. Check the condition in the script that calls claude -p by reading structured_output, and if it falls short, continue the same conversation with --resume <session_id> and say what is missing (code below; with the native claude.exe on the author's PC, the second structured_output contained the word asked for, with the same session_id. claude installed with npm goes through claude.ps1, which should pass arguments differently, and was not tried). structured_output can be missing, so treat a missing one as a failure too (the docs' claude -p page https://code.claude.com/docs/en/headless also says to check that the field is present before using it). Stop hooks still run with --json-schema: they cannot make Claude continue, but they still work for logging and notifications. Docs: https://code.claude.com/docs/en/hooks#stop-decision-control , checked 2026-12-11.
+# PowerShell 5.1 drops " inside arguments to external commands, so write each " in the schema as \" (otherwise claude gets broken JSON)
+$schema = '{\"type\":\"object\",\"properties\":{\"answer\":{\"type\":\"string\"}},\"required\":[\"answer\"]}'
+$j = $prompt | claude -p --output-format json --json-schema $schema | Out-String | ConvertFrom-Json
+# check the condition in the calling script (example: the answer must contain KIWI41)
+if (-not ($j.structured_output.answer -match 'KIWI41')) {
+  $j = 'Not done yet: put the word KIWI41 in your answer.' | claude -p --resume $j.session_id --output-format json --json-schema $schema | Out-String | ConvertFrom-Json
+}
+if (-not ($j.structured_output.answer -match 'KIWI41')) { throw 'structured_output is missing or still fails the check' }
+
 c01
 Codex CLI on PowerShell 5.1: non-ASCII text piped to a command arrives as ? (exit code 0)
 

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h32.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h32.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h32.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \\ 区切りで書くと、そのファイルを黙って読み込まない", "description": "Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \\ 区切りで書くと、そのファイルを黙って読み込まない。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h32.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \\ 区切りで書くと、そのファイルを黙って読み込まない", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h32.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h32.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H32</p>
+<h1>Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない</h1>
+<p class="lead">Claude Code CLAUDE.md @ 取り込み 読まれない · Claude Code CLAUDE.md import Windows バックスラッシュ</p>
+<h2>症状</h2>
+<p>CLAUDE.md に @docs\rules.md や @C:\work\docs\rules.md のように、\ 区切りのパスで別のファイルを取り込むと、そのファイルの中身が Claude に届かない。エラーも警告も出ず、@ の行はただの文として残る。取り込んだファイルに書いた決まりは守られない。同じパスを / 区切りで書くと読み込まれる。/context の Memory Files の一覧には読み込めた物だけが並び、読み込めなかった物は出てこない。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+New-Item -ItemType Directory (Join-Path $d &#x27;docs&#x27;) -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $d &#x27;docs\back.md&#x27;), &quot;TRAP_MARKER_BACKSLASH=kiwi41`r`n&quot;, $nb)
+[IO.File]::WriteAllText((Join-Path $d &#x27;docs\fwd.md&#x27;), &quot;TRAP_MARKER_SLASH=lime52`r`n&quot;, $nb)
+[IO.File]::WriteAllText((Join-Path $d &#x27;CLAUDE.md&#x27;), &quot;Project notes.`r`n`r`n@docs\back.md`r`n`r`n@docs/fwd.md`r`n&quot;, $nb)
+Push-Location $d
+$ask = &#x27;Do not use any tools. Look at the project instructions you were given (the CLAUDE.md in this folder and any files it imports). Copy every line that starts with TRAP_MARKER, one per line, and nothing else. If you see none, write NONE.&#x27;
+$out = $ask | claude -p --setting-sources &#x27;project,local&#x27; --strict-mcp-config --max-turns 1 --output-format json | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$j = $null; try { $j = $out | ConvertFrom-Json } catch { }
+$ans = &#x27;&#x27;; if ($j) { $ans = [string]$j.result }
+$back = $ans.Contains(&#x27;kiwi41&#x27;); $fwd = $ans.Contains(&#x27;lime52&#x27;)
+&quot;Claude Code $v, CLAUDE.md with @docs\back.md and @docs/fwd.md: backslash import loaded=$back slash import loaded=$fwd exit=$ec&quot;
+if (-not $j) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ($j.subtype -ne &#x27;success&#x27;) { &#x27;CANNOT CHECK (Claude did not answer in one turn without tools: run the check again)&#x27; }
+elseif ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $fwd) { &#x27;CANNOT CHECK (the slash import did not load either: check that claude -p reads the CLAUDE.md in the folder it starts in)&#x27; }
+elseif (-not $back) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>Claude Code の @ の取り込みは、\ 区切りのパスを、相対パスでも絶対パスでも解決しない（公式 issue #115034）。\ が、空白の前に付ける印のように扱われて消えたのなら、@docs\a.md は docsa.md を指すことになるが、作者の PC ではその名前のファイルを置いても読み込まれなかった。存在しないパスなど、ほかの理由で読み込めない取り込みにも警告が出ない、という報告もある（公式 issue #88813）。エクスプローラーや PowerShell から写したパスは \ 区切りなので、気づかないまま入りやすい。</p>
+<h2>直し方</h2>
+<p>@ の取り込みは / 区切りで書く（@docs/rules.md、@C:/work/docs/rules.md）。作者の PC では、相対パスも絶対パスも / 区切りなら読み込まれた。説明書（<a href="https://code.claude.com/docs/en/memory#import-additional-files">https://code.claude.com/docs/en/memory#import-additional-files</a> 、2026-12-11 に確認）も、取り込みの書き方を @path/to/import と / 区切りで示している。この節で \ が出てくるのは空白の前に付ける印の説明だけで、&quot;To import a file whose path contains spaces, put a backslash before each space.&quot; とある。Windows の区切りとしての \ には触れていない。読み込めたかは、/context all の Memory Files の一覧に取り込んだファイルが並ぶかで確かめる（説明書の確かめ方。全画面の表示では /context だけだと一覧がたたまれる、とある。作者の PC では、claude -p &quot;/context&quot; の一覧に、読み込めた物だけが並んだ。対話の画面では試していない）。いまの CLAUDE.md に \ 区切りの取り込みが残っていないかは、プロジェクトのフォルダで下の PowerShell の1行を打つと探せる（説明書どおりに空白の前にだけ \ を付けた行と、@ のすぐ前がバッククォートの物は拾わない。コードの塊の中の行などは拾うことがあるので、拾った行は目で見て確かめる）。</p>
+<pre><code># CLAUDE.md（/ 区切りで書く）
+@docs/rules.md
+@C:/work/docs/rules.md
+
+# PowerShell（\ 区切りの取り込みを探す）
+Get-ChildItem -Recurse -Include CLAUDE.md, CLAUDE.local.md | Select-String -Pattern &#x27;(^|\s)@(\\ |[^\s`])*\\(?! )&#x27;</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">CLAUDE.md で、合言葉を1行ずつ書いたファイルを6通りの書き方で取り込むと（改行 CRLF）、読み込まれたのは / 区切りの相対パス（@docs/b.md）と絶対パス（@C:/…/docs/d.md）の2つだけだった。\ 区切りの相対パス（@docs\a.md）、絶対パス（@C:\…\docs\c.md）、.\ で始まる物（@.\docs\e.md）、\\ と重ねた物（@docs\\f.md）の4つは読み込まれず、\ が消えた場合の名前の docsa.md も読み込まれなかった。Claude の答えに出た合言葉と、InstructionsLoaded フックの記録（load_reason が include の物）は、同じ2つだった。改行が LF でも同じだった。claude -p &quot;/context&quot; の Memory Files には、取り込んだ物としては b.md と d.md だけが並び、警告は無かった。取り込んだファイルに「答えの最後に合言葉を書く」と書いて 2 + 3 を聞くと、/ 区切りの回は2回とも合言葉を書き、\ 区切りの回は2回とも書かなかった（どの回も道具は使わなかった）（2026-12-11、Claude Code 2.1.345、Windows 11、claude -p）。同じ日に、npm の latest の 2.1.341 でも確かめ方を流し、REPRODUCED だった</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code CLAUDE.md @ 取り込み 読まれない</li><li>Claude Code CLAUDE.md import Windows バックスラッシュ</li><li>CLAUDE.md @docs 効かない Windows</li><li>Claude Code /context Memory Files 足りない</li><li>Claude Code 取り込んだ ルール 守らない</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h31.html">Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる</a></li><li><a href="h33.html">Claude Code の設定の JSON に Windows のパスを \ 1つで書くと、claude -p はファイルごと捨て、deny もフックも効かない（json の出力では警告なし）</a></li><li><a href="h30.html">Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）</a></li><li><a href="h34.html">claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

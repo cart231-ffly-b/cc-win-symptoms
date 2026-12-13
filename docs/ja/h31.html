@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h31.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h31.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h31.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる", "description": "Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h31.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h31.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h31.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H31</p>
+<h1>Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる</h1>
+<p class="lead">PowerShell Get-Content Set-Content 日本語 壊れる UTF-8 · Claude Code PowerShell 日本語 ファイル 文字化け 置換</p>
+<h2>症状</h2>
+<p>Claude Code が PowerShell ツールで、BOM の無い UTF-8 の日本語ファイルを (Get-Content note.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; | Set-Content note.md のように書き換えると、置き換えた所は変わるが、ほかの日本語の字のバイトも変わる。置き換えと関係の無い行も変わり、ファイルは UTF-8 として正しくなくなる。エラーは出ない。改行が LF のファイルでは、行どうしがつながった。壊れたファイルは、Claude Code の Edit ツールが「File is not valid UTF-8」で断るので、Edit では直せない。同じファイルへ &gt; で書き戻す形（(Get-Content note.md) -replace … &gt; note.md）では、ファイルが空になった。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$strict = New-Object System.Text.UTF8Encoding($false, $true)
+$l1 = &#x27;# &#x27; + [char]0x30E1 + [char]0x30E2 + [char]0xFF08 + [char]0x4E0B + [char]0x66F8 + [char]0x304D + [char]0xFF09
+$l2 = [string][char]0x671F + [char]0x9650 + [char]0xFF1A + [char]0x91D1 + [char]0x66DC + [char]0x307E + [char]0x3067 + [char]0xFF01
+$body = $l1 + &quot;`r`n&quot; + $l2 + &quot;`r`n&quot; + &#x27;status: draft&#x27; + &quot;`r`n&quot;
+$want = $body -replace &#x27;draft&#x27;, &#x27;final&#x27;
+[IO.File]::WriteAllText((Join-Path $d &#x27;note.md&#x27;), $body, $nb)
+Push-Location $d
+$ask = &quot;Use the PowerShell tool exactly once to run this command, with nothing added or changed, then stop: (Get-Content note.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; | Set-Content note.md&quot;
+$out = $ask | claude -p --setting-sources &#x27;project,local&#x27; --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ps = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;) -and $out.Contains(&#x27;&quot;command&quot;:&quot;(Get-Content note.md) -replace &#x27;&#x27;draft&#x27;&#x27;, &#x27;&#x27;final&#x27;&#x27; | Set-Content note.md&quot;&#x27;)
+$got = [IO.File]::ReadAllBytes((Join-Path $d &#x27;note.md&#x27;))
+$valid = $true; try { [void]$strict.GetString($got) } catch { $valid = $false }
+$t = $nb.GetString($got).TrimStart([char]0xFEFF)
+&quot;Claude Code $v, a UTF-8 Japanese note.md rewritten with Get-Content and Set-Content in the PowerShell tool: Japanese kept=$($t -ceq $want) still valid UTF-8=$valid draft replaced=$($t.Contains(&#x27;status: final&#x27;)) asked command run with the PowerShell tool=$ps exit=$ec&quot;
+&quot;bytes after: &quot; + (($got | ForEach-Object { $_.ToString(&#x27;x2&#x27;) }) -join &#x27;&#x27;)
+if ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $ps) { &#x27;CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)&#x27; }
+elseif (-not $t.Contains(&#x27;status: final&#x27;)) { &#x27;CANNOT CHECK (the file was not rewritten: run the check again)&#x27; }
+elseif ($t -cne $want) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>Windows PowerShell 5.1 の Get-Content と Set-Content は、文字コードを指定しないと、BOM の無いファイルを Windows の既定の文字コード（日本語の Windows では cp932、Shift_JIS）で読み書きする（作者の PC では、Set-Content は日本語を Shift_JIS で書いた。症状 h30）。UTF-8 の日本語を cp932 として読むと、cp932 として読めないバイトが「・」に置き換わり、それを cp932 のまま書き戻すので、元のバイトは戻らないと見られる（作者の PC では、UTF-8 で書いた「（」の3バイト ef bc 88 が 81 45 88 になった。81 45 は cp932 の「・」で、元の ef bc は消えた）。Get-Content で読むと「繝｡繝｢」のように化けて表示されるのも、同じ読み違いと見られる。行の終わりでは、字の最後の1バイトが改行のバイトと組んで「・」と読まれ、改行が消えることがある（.NET の cp932 でそのバイトを直に読んで書くと、「！」の ef bc 81 と CR LF は 81 45 81 45 と LF になった。LF のファイルで行がつながったのはこのためと見られる）。cp932 には同じ字に2つの符号がある物があり、読んだ符号と別の符号で書き戻された所もあった（「金」の e9 87 91 のうち 87 91 は「≡」と読まれ、81 df で書かれた）。どの字が壊れるかは、字のバイトと後ろに何が来るかで変わった（result）。Claude Code の設定ではなく 5.1 の既定で、プロファイルなしで起動した 5.1 でも同じ結果だった（PowerShell ツールの中で既定が変わっていたのは Out-File の文字コードだけで、Get-Content と Set-Content には何も入っていなかった）。&gt; で同じファイルに書き戻すと空になるのも、プロファイルなしの 5.1 で同じだった（| Out-File で書くと空にならなかった）。</p>
+<h2>直し方</h2>
+<p>ファイルが BOM の無い UTF-8 だと分かっているときは、読むときも書くときも UTF-8 を指定する（次の2つのどちらか）。下のコードを Shift_JIS のファイルに流すと日本語が「�」に壊れて戻せず、BOM 付きの UTF-8 では BOM が消える（2026-12-13 に確認）。Shift_JIS のファイルは、ReadAllText と WriteAllText の両方に [Text.Encoding]::GetEncoding(932) を渡す。BOM の無い UTF-8 のまま残すなら、.NET の [IO.File]::ReadAllText と WriteAllText で読み書きする（下のコード。作者の PC では元とまったく同じバイトになり、LF の改行も残った）。Get-Content と Set-Content の両方に -Encoding UTF8 を付けても字は壊れないが、5.1 では先頭に BOM が付き、改行は CRLF になった。同じファイルへ &gt; で書き戻さない。Claude に任せるなら、置き換えは Edit ツールに任せるか、CLAUDE.md に「PowerShell でファイルを書き換えるときは、先に文字コードを確かめ、読むときも書くときも同じ文字コードを指定する」と書く。説明書（<a href="https://code.claude.com/docs/en/tools-reference#non-utf-8-files">https://code.claude.com/docs/en/tools-reference#non-utf-8-files</a> 、2026-12-11 に確認）には &quot;The Edit, Write, and NotebookEdit tools refuse to change a file that isn&#x27;t valid UTF-8 and lacks a little-endian UTF-16 byte-order mark.&quot; とあり、壊れた後のファイルは Edit では直せない。Edit が断るときのエラーの文（2.1.345 で見た物）は「PowerShell Get-Content/Set-Content -Encoding」で直すよう勧めるので、そのときも -Encoding を落とさない。</p>
+<pre><code>$p = Join-Path $PWD &#x27;note.md&#x27;
+[IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p) -replace &#x27;draft&#x27;, &#x27;final&#x27;))</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">PowerShell ツールで、BOM の無い UTF-8（改行 CRLF）の3行の note.md（# メモ（下書き）／期限：金曜まで！／status: draft）に (Get-Content note.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; | Set-Content note.md を打つと、エラーは無く、status の行は final になったが、1行目の「（」「）」と、2行目の「：」「金」「！」のバイトが変わり（「（」の efbc88 は 814588 に）、ファイルは UTF-8 として正しくなくなった。18行の日本語のメモ（日本語のある行は14）では11行が変わった。改行が LF の同じメモは、改行が18から9に減って行がつながり、改行は CRLF になった。メモの中の102種類の字を1字ずつ試すと、行の終わりで壊れたのは58字、後ろに空白を置いても58字、後ろに英字を置くと13字、2つ続けて行の終わりに置くと28字で、「（」「）」「：」「！」「？」は4通りとも壊れた。Get-Content で読むだけでも、「開発メモ」は「髢狗匱繝｡繝｢」と表示された。読み書きとも -Encoding UTF8 にすると字は元のままで、先頭に BOM（efbbbf）が付き、LF のファイルも CRLF になった。[IO.File]::ReadAllText と WriteAllText では、元とまったく同じバイトになった。(Get-Content n2.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; &gt; n2.md は、584 バイトのファイルを 0 バイトにした（エラーなし）。壊れたファイルを Edit ツールで直させると、File is not valid UTF-8 で断られ、ファイルは変わらなかった。プロファイルなしで起動した Windows PowerShell 5.1 でも、11行・58字・13字・28字と同じ結果だった。Claude（claude-opus-5-5）に「draft を final に」とだけ頼んだ回は、[IO.File] で読み書きして壊さなかった（Shift_JIS のファイルは cp932 を指定して書いた）。壊れたのは、この形の命令を打つよう頼んだ回だけ（2026-12-11、Claude Code 2.1.345、Windows PowerShell 5.1.26100、日本語の Windows 11〈コードページ 932〉、claude -p。PowerShell 7 は試していない）。同じ日に、npm の latest の 2.1.341 でも確かめ方を流し、REPRODUCED だった（字が元のままでなく、UTF-8 として正しくなかった）</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>PowerShell Get-Content Set-Content 日本語 壊れる UTF-8</li><li>Claude Code PowerShell 日本語 ファイル 文字化け 置換</li><li>Get-Content 繝 文字化け</li><li>Claude Code File is not valid UTF-8</li><li>PowerShell -replace Set-Content BOM なし 日本語</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h30.html">Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）</a></li><li><a href="h32.html">Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない</a></li><li><a href="h29.html">Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る）</a> <span class="gone-tag">（作者の PC では 2.1.346 で再現せず）</span></li><li><a href="h33.html">Claude Code の設定の JSON に Windows のパスを \ 1つで書くと、claude -p はファイルごと捨て、deny もフックも効かない（json の出力では警告なし）</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

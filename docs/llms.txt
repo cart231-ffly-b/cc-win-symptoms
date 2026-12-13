@@ -1,6 +1,6 @@
 # When Claude Code breaks silently on Windows
 
-> Checks which of 46 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
+> Checks which of 50 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
 
 `irm https://cart231-ffly-b.github.io/cc-win-symptoms/doctor.ps1 | iex`
 
@@ -39,6 +39,10 @@
 - [On Windows, a Claude Code PowerShell(Remove-Item *) deny rule stops rm and del, but Invoke-Expression, cmd /c del and [IO.File]::Delete still delete the file](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h28.html)
 - [In Claude Code's PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html)
 - [In Claude Code's PowerShell tool on Windows, files written with > or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html)
+- [In Claude Code's PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html)
+- [On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html)
+- [Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h33.html)
+- [Add --json-schema to claude -p and a Stop hook's block (exit code 2) does nothing: the run still ends in success](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html)
 
 ## PowerShell, Python, cmd
 

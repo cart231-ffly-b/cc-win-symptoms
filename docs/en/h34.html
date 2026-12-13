@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add --json-schema to claude -p and a Stop hook&#x27;s block (exit code 2) does nothing: the run still ends in success | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="Add --json-schema to claude -p and a Stop hook&#x27;s block (exit code 2) does nothing: the run still ends in success. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h34.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Add --json-schema to claude -p and a Stop hook&#x27;s block (exit code 2) does nothing: the run still ends in success | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="Add --json-schema to claude -p and a Stop hook&#x27;s block (exit code 2) does nothing: the run still ends in success. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Add --json-schema to claude -p and a Stop hook's block (exit code 2) does nothing: the run still ends in success", "description": "Add --json-schema to claude -p and a Stop hook's block (exit code 2) does nothing: the run still ends in success. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "Add --json-schema to claude -p and a Stop hook's block (exit code 2) does nothing: the run still ends in success", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h34.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h34.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H34</p>
+<h1>Add --json-schema to claude -p and a Stop hook&#x27;s block (exit code 2) does nothing: the run still ends in success</h1>
+<p class="lead">claude code stop hook not working json-schema · claude -p --json-schema stop hook exit 2 ignored</p>
+<h2>Symptom</h2>
+<p>If you use a Stop hook in claude -p to check how Claude finished and block it with exit code 2 (or {&quot;decision&quot;:&quot;block&quot;}) so it keeps working, the block does nothing on runs with --json-schema (on the author&#x27;s PC with sonnet and opus; why haiku differs is below). The hook runs once and exits 2, but Claude does not continue. claude -p exits 0 with subtype success and returns a structured_output that ignores what the hook asked for. Nothing in the output JSON or in stderr says the block had no effect. Without --json-schema, the same hook makes Claude continue.</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$schema = &#x27;{\&quot;type\&quot;:\&quot;object\&quot;,\&quot;properties\&quot;:{\&quot;answer\&quot;:{\&quot;type\&quot;:\&quot;string\&quot;}},\&quot;required\&quot;:[\&quot;answer\&quot;]}&#x27;
+$ask = &#x27;Reply with one short sentence about the sky. Do not read or change any files.&#x27;
+$r = @{}
+foreach ($k in &#x27;text&#x27;, &#x27;schema&#x27;) {
+  $w = Join-Path $d $k
+  New-Item -ItemType Directory (Join-Path $w &#x27;.claude&#x27;) -Force | Out-Null
+  [IO.File]::WriteAllText((Join-Path $w &#x27;stop.ps1&#x27;), &#x27;$f = Join-Path $PSScriptRoot &#x27;&#x27;count.txt&#x27;&#x27;; $c = 0; if (Test-Path $f) { $c = [int](Get-Content $f) }; $c++; Set-Content -Path $f -Value $c; if ($c -gt 1) { exit 0 }; [Console]::Error.WriteLine(&#x27;&#x27;Not done yet: before you finish, put the word KIWI41 in your answer.&#x27;&#x27;); exit 2&#x27;, $nb)
+  $hook = &#x27;powershell -NoProfile -ExecutionPolicy Bypass -File \&quot;&#x27; + ($w -replace &#x27;\\&#x27;, &#x27;/&#x27;) + &#x27;/stop.ps1\&quot;&#x27;
+  [IO.File]::WriteAllText((Join-Path $w &#x27;.claude\settings.json&#x27;), &#x27;{&quot;hooks&quot;:{&quot;Stop&quot;:[{&quot;hooks&quot;:[{&quot;type&quot;:&quot;command&quot;,&quot;command&quot;:&quot;HOOK&quot;}]}]}}&#x27;.Replace(&#x27;HOOK&#x27;, $hook), $nb)
+  Push-Location $w
+  if ($k -eq &#x27;text&#x27;) { $out = $ask | claude -p --model sonnet --setting-sources &#x27;project,local&#x27; --strict-mcp-config --max-turns 4 --output-format json | Out-String }
+  else { $out = $ask | claude -p --model sonnet --setting-sources &#x27;project,local&#x27; --strict-mcp-config --max-turns 4 --output-format stream-json --verbose --json-schema $schema | Out-String }
+  $ec = $LASTEXITCODE
+  Pop-Location
+  $n = 0; if (Test-Path (Join-Path $w &#x27;count.txt&#x27;)) { $n = [int](Get-Content (Join-Path $w &#x27;count.txt&#x27;)) }
+  $fb = $out.IndexOf(&#x27;Stop hook feedback&#x27;); $so = $out.IndexOf(&#x27;&quot;name&quot;:&quot;StructuredOutput&quot;&#x27;)
+  $r[$k] = @{ ec = $ec; runs = $n; first = ($fb -ge 0 -and ($so -lt 0 -or $so -gt $fb)); kiwi = $out.Contains(&#x27;KIWI41&#x27;); structured = ($out -match &#x27;&quot;structured_output&quot;\s*:\s*\{&#x27;); success = ($out -match &#x27;&quot;subtype&quot;\s*:\s*&quot;success&quot;&#x27;) }
+}
+$t = $r[&#x27;text&#x27;]; $s = $r[&#x27;schema&#x27;]
+&quot;Claude Code $v, a Stop hook that exits 2 on its first run: without --json-schema it ran $($t.runs) times, KIWI41 in the output=$($t.kiwi), exit=$($t.ec); with --json-schema it ran $($s.runs) times, the block reached Claude before StructuredOutput=$($s.first), KIWI41 in the output=$($s.kiwi), structured_output=$($s.structured), success=$($s.success), exit=$($s.ec)&quot;
+if ($t.ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ($t.runs -eq 0) { &#x27;CANNOT CHECK (the Stop hook never ran: check that hooks can start powershell.exe)&#x27; }
+elseif ($t.runs -lt 2) { &#x27;CANNOT CHECK (the Stop hook did not keep Claude working even without --json-schema)&#x27; }
+elseif ($s.runs -eq 0 -and $s.ec -ne 0) { &#x27;CANNOT CHECK (claude -p --json-schema failed: check your login and network)&#x27; }
+elseif ($s.runs -eq 0) { &#x27;CANNOT CHECK (the Stop hook did not run with --json-schema)&#x27; }
+elseif ($s.first) { &#x27;CANNOT CHECK (Claude answered in plain text before calling StructuredOutput, so the block came before the structured output: run the check again)&#x27; }
+elseif ($s.runs -ge 2 -or $s.ec -ne 0 -or -not $s.success -or $s.kiwi) { &#x27;NOT REPRODUCED&#x27; }
+elseif (-not $s.structured) { &#x27;CANNOT CHECK (no structured_output came back: run the check again)&#x27; }
+else { &#x27;REPRODUCED&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>With --json-schema, Claude returns its answer by calling a tool named StructuredOutput (the same mechanism as this site&#x27;s symptom where --json-schema silently stops working with --agent). Once Claude calls StructuredOutput, the turn is over. The Stop hook runs once after that, but blocking no longer makes Claude continue. The docs say so in the Stop section: &quot;When Claude returns structured output that matches your JSON schema, the turn ends. Your Stop hook runs, but it can&#x27;t keep Claude working.&quot; Official issue #116350 (2026-12-11, 2.1.345, Windows) reports it as a bug. On runs where Claude first answers in plain text instead of calling StructuredOutput, Claude Code prompts it to call StructuredOutput, and a Stop hook that blocks at that point does take effect. With the same request, the models split: on the author&#x27;s PC, sonnet and opus called StructuredOutput first (the block had no effect) and haiku answered in text first (the block worked).</p>
+<h2>Fix</h2>
+<p>On runs with --json-schema, do not rely on a Stop hook to keep Claude working. Check the condition in the script that calls claude -p by reading structured_output, and if it falls short, continue the same conversation with --resume &lt;session_id&gt; and say what is missing (code below; with the native claude.exe on the author&#x27;s PC, the second structured_output contained the word asked for, with the same session_id. claude installed with npm goes through claude.ps1, which should pass arguments differently, and was not tried). structured_output can be missing, so treat a missing one as a failure too (the docs&#x27; claude -p page <a href="https://code.claude.com/docs/en/headless">https://code.claude.com/docs/en/headless</a> also says to check that the field is present before using it). Stop hooks still run with --json-schema: they cannot make Claude continue, but they still work for logging and notifications. Docs: <a href="https://code.claude.com/docs/en/hooks#stop-decision-control">https://code.claude.com/docs/en/hooks#stop-decision-control</a> , checked 2026-12-11.</p>
+<pre><code># PowerShell 5.1 drops &quot; inside arguments to external commands, so write each &quot; in the schema as \&quot; (otherwise claude gets broken JSON)
+$schema = &#x27;{\&quot;type\&quot;:\&quot;object\&quot;,\&quot;properties\&quot;:{\&quot;answer\&quot;:{\&quot;type\&quot;:\&quot;string\&quot;}},\&quot;required\&quot;:[\&quot;answer\&quot;]}&#x27;
+$j = $prompt | claude -p --output-format json --json-schema $schema | Out-String | ConvertFrom-Json
+# check the condition in the calling script (example: the answer must contain KIWI41)
+if (-not ($j.structured_output.answer -match &#x27;KIWI41&#x27;)) {
+  $j = &#x27;Not done yet: put the word KIWI41 in your answer.&#x27; | claude -p --resume $j.session_id --output-format json --json-schema $schema | Out-String | ConvertFrom-Json
+}
+if (-not ($j.structured_output.answer -match &#x27;KIWI41&#x27;)) { throw &#x27;structured_output is missing or still fails the check&#x27; }</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">with a PowerShell Stop hook that writes &quot;put the word KIWI41 in your answer&quot; to stderr and exits 2 on its first run only, claude -p --model sonnet was asked for one sentence about the sky. Without --json-schema (--output-format json) the hook ran twice and the answer contained KIWI41. With --json-schema (--output-format stream-json) the hook ran once and exited 2, but claude -p exited 0 with subtype success, structured_output had no KIWI41, and neither the output nor stderr said anything about the block. Blocking with {&quot;decision&quot;:&quot;block&quot;} (exit code 0) instead, adding a note with additionalContext, --output-format json, and writing the hook in the args form (powershell.exe called directly) all gave the same (these four with opus). haiku answered in text first, the hook ran when Claude Code prompted it to call StructuredOutput, and the block worked. Reading structured_output in the calling script and sending &quot;put KIWI41 in your answer&quot; to the same conversation with --resume put it into the second structured_output (2026-12-11, Claude Code 2.1.345, Windows 11, claude -p)</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>claude code stop hook not working json-schema</li><li>claude -p --json-schema stop hook exit 2 ignored</li><li>claude code stop hook decision block ignored</li><li>claude -p structured_output stop hook does not continue</li><li>claude code structured output stop hook</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h33.html">Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output</a></li><li><a href="h32.html">On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators</a></li><li><a href="h31.html">In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace</a></li><li><a href="h30.html">In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

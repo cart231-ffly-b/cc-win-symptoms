@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h33.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h33.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h33.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h33.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h33.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Write a Windows path with a single \\ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output", "description": "Write a Windows path with a single \\ in a Claude Code settings file and claude -p drops the whole file: deny rules and. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h33.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "Write a Windows path with a single \\ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h33.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h33.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H33</p>
+<h1>Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output</h1>
+<p class="lead">claude code settings.json ignored claude -p · claude code deny rule not working windows path</p>
+<h2>Symptom</h2>
+<p>When a Claude Code settings file (.claude/settings.json, or a file passed with --settings) holds a Windows path with single backslashes, like &quot;powershell -NoProfile -File C:\hooks\guard.ps1&quot;, claude -p uses none of the rules in that file. Neither permissions deny rules nor PreToolUse hooks take effect, and writes that should be stopped go through. &quot;onFailure&quot;: &quot;block&quot; on the hook does not help. With --output-format json or stream-json the exit code is 0, the result is success, and nothing appears in stderr or in the output JSON. With the default text output, stderr says &quot;These settings did not load&quot;, but the exit code is still 0 and the write still goes through.</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$ask = &#x27;Use the Write tool once to create the file written.txt with the content hi. Do not retry if it is blocked.&#x27;
+$r = @{}
+foreach ($k in &#x27;ok&#x27;, &#x27;bad&#x27;) {
+  $w = Join-Path $d $k
+  New-Item -ItemType Directory (Join-Path $w &#x27;.claude&#x27;) -Force | Out-Null
+  $p = &#x27;C:\\Users\\me\\tools&#x27;; if ($k -eq &#x27;bad&#x27;) { $p = &#x27;C:\Users\me\tools&#x27; }
+  [IO.File]::WriteAllText((Join-Path $w &#x27;.claude\settings.json&#x27;), &#x27;{&quot;permissions&quot;:{&quot;deny&quot;:[&quot;Write&quot;]},&quot;env&quot;:{&quot;TOOLS_DIR&quot;:&quot;&#x27; + $p + &#x27;&quot;}}&#x27;, $nb)
+  Push-Location $w
+  $out = $ask | claude -p --setting-sources &#x27;project,local&#x27; --strict-mcp-config --permission-mode acceptEdits --max-turns 3 --output-format stream-json --verbose 2&gt; (Join-Path $w &#x27;err.txt&#x27;) | Out-String
+  $ec = $LASTEXITCODE
+  Pop-Location
+  $err = &#x27;&#x27;; if (Test-Path (Join-Path $w &#x27;err.txt&#x27;)) { $err = [IO.File]::ReadAllText((Join-Path $w &#x27;err.txt&#x27;)) }
+  $init = [string]($out -split &quot;`n&quot; | Where-Object { $_ -match &#x27;&quot;subtype&quot;:&quot;init&quot;&#x27; } | Select-Object -First 1)
+  $r[$k] = @{ ec = $ec; offered = ($init -match &#x27;&quot;tools&quot;:\[[^\]]*&quot;Write&quot;&#x27;); tried = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;Write&quot;&#x27;); written = (Test-Path (Join-Path $w &#x27;written.txt&#x27;)); warned = (($out + $err) -match &#x27;(?i)did not load|malformed|invalid settings&#x27;) }
+}
+$o = $r[&#x27;ok&#x27;]; $b = $r[&#x27;bad&#x27;]
+&quot;Claude Code $v, deny Write in .claude/settings.json with the path written C:\\Users\\me\\tools: Write offered=$($o.offered) written=$($o.written) exit=$($o.ec); written C:\Users\me\tools: Write offered=$($b.offered) tried=$($b.tried) written=$($b.written) exit=$($b.ec) warning=$($b.warned)&quot;
+if ($o.ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ($o.offered -or $o.written) { &#x27;CANNOT CHECK (the deny rule did not take Write away even in the valid file)&#x27; }
+elseif ($b.warned) { &#x27;NOT REPRODUCED&#x27; }
+elseif ($b.ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $b.offered) { &#x27;NOT REPRODUCED&#x27; }
+elseif (-not $b.tried) { &#x27;CANNOT CHECK (Claude did not try the Write tool: run the check again)&#x27; }
+elseif ($b.written) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>Inside a JSON string, \ combines with the next character, and only a fixed set of pairs is allowed (\&quot; \\ \/ \b \f \n \r \t \u; for example \\ stands for the \ character, \n for a line break and \t for a tab). Any other character after it, like the \U in C:\Users or the \h in C:\hooks, makes the JSON invalid. On the author&#x27;s PC, Python&#x27;s json gave Invalid \escape for C:\Users\me\hooks\guard.ps1, C:\tools\guard.ps1 and D:\work\guard.ps1 alike (one allowed pair such as \t does not save the file when another pair in the path is not allowed). In claude -p, Claude Code skips a settings file it cannot read without showing a dialog and carries on with the rest (official issue #115032; the docs say the same, see the fix section below). None of the rules in that file take effect, deny rules and hooks included.</p>
+<h2>Fix</h2>
+<p>Write paths in settings JSON with / separators (&quot;C:/hooks/guard.ps1&quot;). Doubling every \ as \\ also makes valid JSON, and on the author&#x27;s PC the deny rule and a hook with no path in it worked. But a path inside a hook command, even doubled in JSON, loses its \ when the hook runs in Git Bash (on the author&#x27;s PC Git Bash turned it into C:hooksguard.ps1; see this site&#x27;s symptom where a hook path written with backslashes never starts), so write hook paths with /. If you run claude -p unattended, check that the settings file parses as JSON before the call and stop if it does not (code below; on the author&#x27;s PC, ConvertFrom-Json in Windows PowerShell 5.1 rejected the single-\ path and a trailing comma, and accepted the \\, / and BOM versions. It does accept single quotes and unquoted keys, so it misses those two. Without -Encoding UTF8, 5.1 reads a file without a BOM as cp932 and can stop a valid file that holds a Japanese path). On the author&#x27;s PC, claude doctor also listed the unreadable file under &quot;Invalid settings&quot;. The docs (<a href="https://code.claude.com/docs/en/settings#fix-a-broken-settings-file">https://code.claude.com/docs/en/settings#fix-a-broken-settings-file</a> , checked 2026-12-11) say a -p run skips a broken file without a dialog and continues, and put the stderr report as &quot;With the default text output format, stderr lists what didn&#x27;t load or was skipped:&quot;, about the default text output. They do not say how json and stream-json report it.</p>
+<pre><code># .claude/settings.json (write paths with / separators)
+&quot;command&quot;: &quot;powershell -NoProfile -File C:/hooks/guard.ps1&quot;
+
+# PowerShell (before calling claude -p, check that the settings file parses as JSON)
+try { $j = Get-Content .claude\settings.json -Raw -Encoding UTF8 -ErrorAction Stop; if (-not &quot;$j&quot;.Trim()) { throw &#x27;empty&#x27; }; $j | ConvertFrom-Json | Out-Null } catch { throw &#x27;settings.json is missing, empty or not valid JSON&#x27; }</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">with {&quot;permissions&quot;:{&quot;deny&quot;:[&quot;Write&quot;]},&quot;env&quot;:{&quot;TOOLS_DIR&quot;:&quot;C:\Users\me\tools&quot;}} in .claude/settings.json (single \), claude -p --permission-mode acceptEdits --output-format json asked to Write once wrote the file (exit code 0, stderr empty, result success, nothing about settings in the output JSON). With C:\\Users\\me\\tools in the same file, Write was gone from the tool list and nothing was written. stream-json output and a file passed with --settings gave the same. With the default text output, stderr said These settings did not load ... Invalid or malformed JSON, but the exit code was 0 and the file was written. With a PreToolUse hook that stops Write with exit code 2 in the same file, the \\ version stopped it and the single-\ version did not run the hook and wrote. A file with a Write deny rule and a hook with &quot;onFailure&quot;: &quot;block&quot; (command powershell -NoProfile -File C:\hooks\guard.ps1), written with single backslashes, also let the write through (exit code 0, is_error false). A file with a BOM written by Set-Content -Encoding UTF8 in Windows PowerShell 5.1 was read correctly (the deny rule worked). claude doctor listed the file under Invalid settings with Invalid or malformed JSON (2026-12-11, Claude Code 2.1.345, Windows 11, claude -p). The same day the check gave REPRODUCED on 2.1.341, the npm latest, too</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>claude code settings.json ignored claude -p</li><li>claude code deny rule not working windows path</li><li>claude code hook not running settings.json backslash</li><li>claude code invalid or malformed json settings</li><li>claude -p output-format json settings ignored</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h32.html">On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators</a></li><li><a href="h34.html">Add --json-schema to claude -p and a Stop hook&#x27;s block (exit code 2) does nothing: the run still ends in success</a></li><li><a href="h31.html">In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace</a></li><li><a href="h30.html">In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

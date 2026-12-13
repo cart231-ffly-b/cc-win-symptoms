@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h32.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \\ separators", "description": "On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \\ separators. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \\ separators", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h32.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h32.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H32</p>
+<h1>On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators</h1>
+<p class="lead">claude code CLAUDE.md import not loaded windows · claude code @import backslash path windows</p>
+<h2>Symptom</h2>
+<p>When CLAUDE.md imports another file with a \-separated path, like @docs\rules.md or @C:\work\docs\rules.md, that file&#x27;s content never reaches Claude. There is no error and no warning, and the @ line stays as plain text. Rules written in the imported file are not followed. The same path written with / separators loads. The Memory Files list in /context shows only what loaded and says nothing about what did not.</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+New-Item -ItemType Directory (Join-Path $d &#x27;docs&#x27;) -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $d &#x27;docs\back.md&#x27;), &quot;TRAP_MARKER_BACKSLASH=kiwi41`r`n&quot;, $nb)
+[IO.File]::WriteAllText((Join-Path $d &#x27;docs\fwd.md&#x27;), &quot;TRAP_MARKER_SLASH=lime52`r`n&quot;, $nb)
+[IO.File]::WriteAllText((Join-Path $d &#x27;CLAUDE.md&#x27;), &quot;Project notes.`r`n`r`n@docs\back.md`r`n`r`n@docs/fwd.md`r`n&quot;, $nb)
+Push-Location $d
+$ask = &#x27;Do not use any tools. Look at the project instructions you were given (the CLAUDE.md in this folder and any files it imports). Copy every line that starts with TRAP_MARKER, one per line, and nothing else. If you see none, write NONE.&#x27;
+$out = $ask | claude -p --setting-sources &#x27;project,local&#x27; --strict-mcp-config --max-turns 1 --output-format json | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$j = $null; try { $j = $out | ConvertFrom-Json } catch { }
+$ans = &#x27;&#x27;; if ($j) { $ans = [string]$j.result }
+$back = $ans.Contains(&#x27;kiwi41&#x27;); $fwd = $ans.Contains(&#x27;lime52&#x27;)
+&quot;Claude Code $v, CLAUDE.md with @docs\back.md and @docs/fwd.md: backslash import loaded=$back slash import loaded=$fwd exit=$ec&quot;
+if (-not $j) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ($j.subtype -ne &#x27;success&#x27;) { &#x27;CANNOT CHECK (Claude did not answer in one turn without tools: run the check again)&#x27; }
+elseif ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $fwd) { &#x27;CANNOT CHECK (the slash import did not load either: check that claude -p reads the CLAUDE.md in the folder it starts in)&#x27; }
+elseif (-not $back) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>Claude Code&#x27;s @ import does not resolve \-separated paths, relative or absolute (official issue #115034). If \ were treated like the mark put before a space and dropped, @docs\a.md would point to docsa.md, but on the author&#x27;s PC a file with that name did not load either. Imports that fail for other reasons, such as a path that does not exist, are also reported to give no warning (official issue #88813). Paths copied from Explorer or PowerShell use \, so this slips in easily.</p>
+<h2>Fix</h2>
+<p>Write @ imports with / separators (@docs/rules.md, @C:/work/docs/rules.md). On the author&#x27;s PC, relative and absolute paths both loaded with /. The docs (<a href="https://code.claude.com/docs/en/memory#import-additional-files">https://code.claude.com/docs/en/memory#import-additional-files</a> , checked 2026-12-11) also show the import syntax as @path/to/import, with / separators. The only mention of \ in that section is the mark before a space: &quot;To import a file whose path contains spaces, put a backslash before each space.&quot; It says nothing about \ as the Windows separator. To confirm, check that the imported files are in the Memory Files list of /context all (the check the docs give; they say /context alone collapses that list in fullscreen mode. On the author&#x27;s PC, the list from claude -p &quot;/context&quot; showed only what loaded; the interactive screen was not tried). To find \-separated imports left in your CLAUDE.md files, run the PowerShell line below in the project folder (it skips lines that only put \ before spaces as the docs say, and imports with a backtick right before the @. It can also pick up lines inside code blocks, so check each line it finds by eye).</p>
+<pre><code># CLAUDE.md (write with / separators)
+@docs/rules.md
+@C:/work/docs/rules.md
+
+# PowerShell (find imports with \ separators)
+Get-ChildItem -Recurse -Include CLAUDE.md, CLAUDE.local.md | Select-String -Pattern &#x27;(^|\s)@(\\ |[^\s`])*\\(?! )&#x27;</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">with CLAUDE.md importing six files, each holding one code-word line, in six ways (CRLF line breaks), only two loaded: the / relative path (@docs/b.md) and the / absolute path (@C:/.../docs/d.md). The \ relative path (@docs\a.md), the \ absolute path (@C:\...\docs\c.md), one starting with .\ (@.\docs\e.md) and one with a doubled \\ (@docs\\f.md) did not load, and docsa.md, the name you would get if \ were dropped, did not load either. The code words in Claude&#x27;s answer and the InstructionsLoaded hook&#x27;s log (entries with load_reason include) named the same two files. With LF line breaks it was the same. The Memory Files list of claude -p &quot;/context&quot; showed b.md and d.md as the only imported files, with no warning. With &quot;end every answer with the code word&quot; written in the imported file, asked for 2 + 3, Claude added the code word in both / runs and in neither \ run (no tools were used in any run) (2026-12-11, Claude Code 2.1.345, Windows 11, claude -p). The same day the check gave REPRODUCED on 2.1.341, the npm latest, too</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>claude code CLAUDE.md import not loaded windows</li><li>claude code @import backslash path windows</li><li>CLAUDE.md @docs import ignored</li><li>claude code /context memory files missing import</li><li>claude code imported rules not followed</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h31.html">In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace</a></li><li><a href="h33.html">Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output</a></li><li><a href="h30.html">In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)</a></li><li><a href="h34.html">Add --json-schema to claude -p and a Stop hook&#x27;s block (exit code 2) does nothing: the run still ends in success</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

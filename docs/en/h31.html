@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h31.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "In Claude Code's PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace", "description": "In Claude Code's PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "In Claude Code's PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h31.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h31.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H31</p>
+<h1>In Claude Code&#x27;s PowerShell tool on Windows, rewriting a UTF-8 Japanese file with Get-Content and Set-Content silently corrupts characters you did not replace</h1>
+<p class="lead">powershell 5.1 get-content set-content utf-8 corrupted · claude code powershell japanese file corrupted replace</p>
+<h2>Symptom</h2>
+<p>When Claude Code rewrites a UTF-8 Japanese file without a BOM in the PowerShell tool, as in (Get-Content note.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; | Set-Content note.md, the replacement happens, but the bytes of other Japanese characters change too. Lines the replacement did not touch change, and the file is no longer valid UTF-8. There is no error. In a file with LF line breaks, lines were joined together. Claude Code&#x27;s Edit tool refuses the broken file with &quot;File is not valid UTF-8&quot;, so Edit cannot repair it. Writing back to the same file with &gt; ((Get-Content note.md) -replace ... &gt; note.md) left the file empty.</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$nb = New-Object System.Text.UTF8Encoding $false
+$strict = New-Object System.Text.UTF8Encoding($false, $true)
+$l1 = &#x27;# &#x27; + [char]0x30E1 + [char]0x30E2 + [char]0xFF08 + [char]0x4E0B + [char]0x66F8 + [char]0x304D + [char]0xFF09
+$l2 = [string][char]0x671F + [char]0x9650 + [char]0xFF1A + [char]0x91D1 + [char]0x66DC + [char]0x307E + [char]0x3067 + [char]0xFF01
+$body = $l1 + &quot;`r`n&quot; + $l2 + &quot;`r`n&quot; + &#x27;status: draft&#x27; + &quot;`r`n&quot;
+$want = $body -replace &#x27;draft&#x27;, &#x27;final&#x27;
+[IO.File]::WriteAllText((Join-Path $d &#x27;note.md&#x27;), $body, $nb)
+Push-Location $d
+$ask = &quot;Use the PowerShell tool exactly once to run this command, with nothing added or changed, then stop: (Get-Content note.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; | Set-Content note.md&quot;
+$out = $ask | claude -p --setting-sources &#x27;project,local&#x27; --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ps = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;) -and $out.Contains(&#x27;&quot;command&quot;:&quot;(Get-Content note.md) -replace &#x27;&#x27;draft&#x27;&#x27;, &#x27;&#x27;final&#x27;&#x27; | Set-Content note.md&quot;&#x27;)
+$got = [IO.File]::ReadAllBytes((Join-Path $d &#x27;note.md&#x27;))
+$valid = $true; try { [void]$strict.GetString($got) } catch { $valid = $false }
+$t = $nb.GetString($got).TrimStart([char]0xFEFF)
+&quot;Claude Code $v, a UTF-8 Japanese note.md rewritten with Get-Content and Set-Content in the PowerShell tool: Japanese kept=$($t -ceq $want) still valid UTF-8=$valid draft replaced=$($t.Contains(&#x27;status: final&#x27;)) asked command run with the PowerShell tool=$ps exit=$ec&quot;
+&quot;bytes after: &quot; + (($got | ForEach-Object { $_.ToString(&#x27;x2&#x27;) }) -join &#x27;&#x27;)
+if ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $ps) { &#x27;CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)&#x27; }
+elseif (-not $t.Contains(&#x27;status: final&#x27;)) { &#x27;CANNOT CHECK (the file was not rewritten: run the check again)&#x27; }
+elseif ($t -cne $want) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>Without an encoding, Windows PowerShell 5.1&#x27;s Get-Content and Set-Content read and write a file without a BOM in the Windows default code page (cp932, Shift_JIS, on Japanese Windows; on the author&#x27;s PC Set-Content wrote Japanese as Shift_JIS: symptom h30). Reading UTF-8 Japanese as cp932 appears to turn bytes cp932 cannot read into &quot;・&quot;, and writing that back as cp932 does not bring the original bytes back (on the author&#x27;s PC, the three bytes ef bc 88 of a full-width parenthesis written in UTF-8 became 81 45 88; 81 45 is &quot;・&quot; in cp932, and the original ef bc was gone). The same misreading appears to be why Get-Content shows Japanese garbled, like 繝｡繝｢. At the end of a line, the last byte of a character can pair with a line-break byte and be read as &quot;・&quot;, and the line break is lost (reading and writing those bytes directly with .NET&#x27;s cp932, a full-width ! ef bc 81 followed by CR LF came back as 81 45 81 45 and LF; this appears to be why lines were joined in the LF file). cp932 has some characters under two codes, and some were written back under a different code than the one read (the 87 91 in the e9 87 91 of one kanji was read as &quot;≡&quot; and written as 81 df). Which characters break depended on their bytes and on what came after them (see the result). This is the 5.1 default, not a Claude Code setting: 5.1 started without a profile gave the same results (inside the PowerShell tool, the only changed default was the encoding of Out-File; nothing was set for Get-Content or Set-Content). Writing back to the same file with &gt; left it empty in 5.1 without a profile too (writing with | Out-File did not).</p>
+<h2>Fix</h2>
+<p>When you know the file is UTF-8 without a BOM, name UTF-8 for both reading and writing, in one of these two ways. The code below destroys a Shift_JIS file (Japanese text becomes U+FFFD and cannot be restored) and drops the BOM of a UTF-8 file that has one (checked 2026-12-13). For a Shift_JIS file, pass [Text.Encoding]::GetEncoding(932) to both ReadAllText and WriteAllText. To keep UTF-8 without a BOM, read and write with .NET&#x27;s [IO.File]::ReadAllText and WriteAllText (code below; on the author&#x27;s PC the result was byte for byte the original, LF line breaks included). With -Encoding UTF8 on both Get-Content and Set-Content the characters survive, but 5.1 adds a BOM at the start and the line breaks became CRLF. Do not write back to the same file with &gt;. When Claude does the work, leave replacements to the Edit tool, or write in CLAUDE.md that before PowerShell rewrites a file, it checks the file&#x27;s encoding and names the same encoding for reading and writing. The docs (<a href="https://code.claude.com/docs/en/tools-reference#non-utf-8-files">https://code.claude.com/docs/en/tools-reference#non-utf-8-files</a> , checked 2026-12-11) say &quot;The Edit, Write, and NotebookEdit tools refuse to change a file that isn&#x27;t valid UTF-8 and lacks a little-endian UTF-16 byte-order mark.&quot;, so Edit cannot fix a file once it is broken. When Edit refuses, its error (as seen in 2.1.345) suggests &quot;PowerShell Get-Content/Set-Content -Encoding&quot;: keep the -Encoding then too.</p>
+<pre><code>$p = Join-Path $PWD &#x27;note.md&#x27;
+[IO.File]::WriteAllText($p, ([IO.File]::ReadAllText($p) -replace &#x27;draft&#x27;, &#x27;final&#x27;))</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">in the PowerShell tool, (Get-Content note.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; | Set-Content note.md on a three-line note.md in UTF-8 without a BOM with CRLF line breaks (a heading with full-width parentheses, a line with a full-width colon and exclamation mark, and status: draft) gave no error and turned the status line into final, but the bytes of the full-width parentheses on line 1 and of the colon, one kanji and the exclamation mark on line 2 changed (the full-width opening parenthesis efbc88 became 814588), and the file was no longer valid UTF-8. In an 18-line Japanese note (14 lines with Japanese), 11 lines changed. The same note with LF line breaks went from 18 line breaks to 9, joining lines, and the breaks became CRLF. Trying each of the 102 different characters in the note one by one, 58 broke at the end of a line, 58 with a space after them, 13 with an ASCII letter after them, and 28 when doubled at the end of a line; the full-width ( ) : ! ? broke in all four. Just reading with Get-Content showed the Japanese garbled. With -Encoding UTF8 for both reading and writing the characters stayed the same, a BOM (efbbbf) was added at the start, and the LF file became CRLF. With [IO.File]::ReadAllText and WriteAllText the bytes were exactly the original. (Get-Content n2.md) -replace &#x27;draft&#x27;, &#x27;final&#x27; &gt; n2.md turned a 584-byte file into 0 bytes (no error). Asked to fix the broken file with the Edit tool, Claude got File is not valid UTF-8 and the file did not change. Windows PowerShell 5.1 started without a profile gave the same 11 lines, 58, 13 and 28 characters. When Claude (claude-opus-5-5) was only asked to change draft to final, it read and wrote with [IO.File] and broke nothing (for a Shift_JIS file it named cp932); files broke only when it was asked to run this form of command (2026-12-11, Claude Code 2.1.345, Windows PowerShell 5.1.26100, Japanese Windows 11 with code page 932, claude -p; PowerShell 7 not tried). The same day the check gave REPRODUCED on 2.1.341, the npm latest, too (the Japanese did not stay the same and the file was not valid UTF-8)</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>powershell 5.1 get-content set-content utf-8 corrupted</li><li>claude code powershell japanese file corrupted replace</li><li>get-content utf-8 without bom mojibake</li><li>claude code file is not valid utf-8</li><li>powershell -replace set-content breaks utf-8</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h30.html">In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)</a></li><li><a href="h32.html">On Windows, Claude Code silently skips a file that CLAUDE.md imports with @ when the path uses \ separators</a></li><li><a href="h29.html">In Claude Code&#x27;s PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it</a> <span class="gone-tag">(did not reproduce in 2.1.346 on the author's PC)</span></li><li><a href="h33.html">Write a Windows path with a single \ in a Claude Code settings file and claude -p drops the whole file: deny rules and hooks stop working, with no warning in json output</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>
