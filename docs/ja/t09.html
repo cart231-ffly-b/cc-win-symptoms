@@ -38,19 +38,22 @@ if ($e -ne 0 -or $o -notmatch &#x27;START&#x27; -or $extra.Count -gt 0) { &#x27;
 <h2>なぜ起きるか</h2>
 <p>この例の原因は改行。LF だけの .cmd を、cmd.exe がコードページ 932 で読むと、行の区切りを誤ってコメントの途中からを1行として実行する。コードページを 65001（UTF-8）にした端末や Claude Code の Bash ツールの中では、この例は起きないので、そこで試すと気づけない。UTF-8 の .cmd は、改行を CRLF にするだけでは足りない（作者の PC で、日本語のコメントを6行入れた UTF-8＋CRLF の .cmd を60本作り 932 で動かすと、54本でコメントの一部が実行された。Shift_JIS＋CRLF は60本とも通った）。</p>
 <h2>直し方</h2>
-<p>.cmd / .bat は Shift_JIS（cp932）と CRLF で保存する（65001 でも動かすなら、半角の英数字と記号だけで書く）。すでにあるファイルは、先に控えを取り、コードページ 932 の PC（chcp と打つと 932 と出る PC）だけで、$path にフルパスを入れて下のコードを Windows PowerShell 5.1 で流す。中で chcp 65001 に切り替えるファイルには使わない。UTF-8 のファイルは Shift_JIS と CRLF に変わり、もともと Shift_JIS のファイルは改行だけが変わる。UTF-16 のファイルと、Shift_JIS に無い字（絵文字など）が入った UTF-8 のファイルでは、何も書かずにエラーで止まる。git なら .gitattributes に *.cmd text eol=crlf と *.bat text eol=crlf（変わるのは改行だけ）。</p>
+<p>.cmd / .bat は Shift_JIS（cp932）と CRLF で保存する（65001 でも動かすなら、半角の英数字と記号だけで書く）。すでにあるファイルは、先に控えを取り、コードページ 932 の PC（chcp と打つと 932 と出る PC）だけで、$path にフルパスを入れて下のコードを Windows PowerShell 5.1 で流す。中で chcp 65001 に切り替えるファイルには使わない。UTF-8 のファイルは Shift_JIS と CRLF に変わり、もともと Shift_JIS のファイルは改行だけが変わる。UTF-16 のファイルと、Shift_JIS に無い字（絵文字など）が入った UTF-8 のファイルでは、何も書かずにエラーで止まる。UTF-8 とも Shift_JIS とも読めて、ひらがな・全角カタカナ・漢字が1つも無いファイル（半角カタカナだけなど）も止まる。git なら .gitattributes に *.cmd text eol=crlf と *.bat text eol=crlf（変わるのは改行だけ）。</p>
 <pre><code>&amp; {
     $ErrorActionPreference = &#x27;Stop&#x27;
     $b = [IO.File]::ReadAllBytes($path)
     if ($b -contains 0) { throw &#x27;This file is UTF-16. Nothing was written.&#x27; }
     $sjis = [Text.Encoding]::GetEncoding(932, (New-Object Text.EncoderExceptionFallback), (New-Object Text.DecoderExceptionFallback))
     $raw = [Text.Encoding]::GetEncoding(28591)
-    try { $t = (New-Object Text.UTF8Encoding $false, $true).GetString($b).TrimStart([char]0xFEFF); $out = $sjis }
-    catch { $t = $raw.GetString($b); $out = $raw }
+    $u = $null
+    try { $u = (New-Object Text.UTF8Encoding $false, $true).GetString($b).TrimStart([char]0xFEFF) } catch { }
+    if ($null -eq $u) { $t = $raw.GetString($b); $out = $raw }
+    elseif ($u -match &#x27;[^\x00-\x7F]&#x27; -and $u -notmatch &#x27;[\u3040-\u30FF\u4E00-\u9FFF]&#x27;) { throw &#x27;Cannot tell UTF-8 from Shift_JIS. Nothing was written.&#x27; }
+    else { $t = $u; $out = $sjis }
     $t = ($t -replace &quot;`r`n&quot;, &quot;`n&quot;) -replace &quot;`n&quot;, &quot;`r`n&quot;
     [IO.File]::WriteAllBytes($path, $out.GetBytes($t))
 }</code></pre>
-<p><strong>訂正（2026-12-13）:</strong> 2026年12月13日まで、このページは改行を CRLF にするだけのコードを載せていました。日本語を含む UTF-8 の .cmd は、それだけではコメントがコマンドとして実行されたままになります。前のコードを使った方は、そのファイルが UTF-8 なら、上のコードで直してください。</p>
+<p><strong>訂正（2026-12-13）:</strong> 2026年12月13日まで、このページは改行を CRLF にするだけのコードを載せていました。日本語を含む UTF-8 の .cmd は、それだけではコメントがコマンドとして実行されたままになります。前のコードを使った方は、そのファイルが UTF-8 なら、上のコードで直してください。また、12月13日の最初の訂正で載せたコードは、半角カタカナだけが入った Shift_JIS のファイルを、エラーなしで別の字に書き換えることがありました（同じ日に直しました）。</p>
 <div class="next-steps">
 <p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
 <p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>

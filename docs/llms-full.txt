@@ -212,19 +212,22 @@ $o; "console code page $([Console]::OutputEncoding.CodePage), exit=$e, unexpecte
 if ($e -ne 0 -or $o -notmatch 'START' -or $extra.Count -gt 0) { 'REPRODUCED' } else { 'NOT REPRODUCED' }
 
 Fix
-Save .cmd / .bat files with CRLF line endings, in the code page that runs them (Shift_JIS on Japanese Windows), or keep them ASCII-only. The code below is only for a PC whose chcp shows 932: back up the file first, set $path to its full path, and run it in Windows PowerShell 5.1. Do not use it on a file that switches to chcp 65001 itself. A UTF-8 file is rewritten as Shift_JIS with CRLF, a file that is already Shift_JIS only gets CRLF, and a UTF-16 file, or a UTF-8 file with characters Shift_JIS does not have, stops with an error and is not written. In git, add *.cmd text eol=crlf and *.bat text eol=crlf to .gitattributes (this changes line endings only).
+Save .cmd / .bat files with CRLF line endings, in the code page that runs them (Shift_JIS on Japanese Windows), or keep them ASCII-only. The code below is only for a PC whose chcp shows 932: back up the file first, set $path to its full path, and run it in Windows PowerShell 5.1. Do not use it on a file that switches to chcp 65001 itself. A UTF-8 file is rewritten as Shift_JIS with CRLF, a file that is already Shift_JIS only gets CRLF, and a UTF-16 file, or a UTF-8 file with characters Shift_JIS does not have, stops with an error and is not written. So does a file that reads as both UTF-8 and Shift_JIS and has no hiragana, full-width katakana or kanji (only half-width katakana, for example). In git, add *.cmd text eol=crlf and *.bat text eol=crlf to .gitattributes (this changes line endings only).
 & {
     $ErrorActionPreference = 'Stop'
     $b = [IO.File]::ReadAllBytes($path)
     if ($b -contains 0) { throw 'This file is UTF-16. Nothing was written.' }
     $sjis = [Text.Encoding]::GetEncoding(932, (New-Object Text.EncoderExceptionFallback), (New-Object Text.DecoderExceptionFallback))
     $raw = [Text.Encoding]::GetEncoding(28591)
-    try { $t = (New-Object Text.UTF8Encoding $false, $true).GetString($b).TrimStart([char]0xFEFF); $out = $sjis }
-    catch { $t = $raw.GetString($b); $out = $raw }
+    $u = $null
+    try { $u = (New-Object Text.UTF8Encoding $false, $true).GetString($b).TrimStart([char]0xFEFF) } catch { }
+    if ($null -eq $u) { $t = $raw.GetString($b); $out = $raw }
+    elseif ($u -match '[^\x00-\x7F]' -and $u -notmatch '[\u3040-\u30FF\u4E00-\u9FFF]') { throw 'Cannot tell UTF-8 from Shift_JIS. Nothing was written.' }
+    else { $t = $u; $out = $sjis }
     $t = ($t -replace "`r`n", "`n") -replace "`n", "`r`n"
     [IO.File]::WriteAllBytes($path, $out.GetBytes($t))
 }
-Correction (2026-12-13): until 2026-12-13 this page showed code that only changed the line endings to CRLF. That is not enough for a UTF-8 batch file with Japanese text: comment text can still run as commands. If you used the old code on such a file, fix it with the code above.
+Correction (2026-12-13): until 2026-12-13 this page showed code that only changed the line endings to CRLF. That is not enough for a UTF-8 batch file with Japanese text: comment text can still run as commands. If you used the old code on such a file, fix it with the code above. The code first posted with this correction on 2026-12-13 could also rewrite a Shift_JIS file that held only half-width katakana into different characters with no error; that was fixed the same day.
 
 t10
 $variables in a powershell -Command one-liner vanish before it runs
