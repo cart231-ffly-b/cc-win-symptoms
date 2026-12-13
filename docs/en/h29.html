@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Claude Code&#x27;s PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="In Claude Code&#x27;s PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h29.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="In Claude Code&#x27;s PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="In Claude Code&#x27;s PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "In Claude Code's PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it", "description": "In Claude Code's PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "In Claude Code's PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h29.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H29</p>
+<h1>In Claude Code&#x27;s PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it</h1>
+<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.345 and did not reproduce in 2.1.346 (checked on 2026-12-13).</p>
+<p class="lead">claude code powershell bom pipe · claude code git commit -F - bom</p>
+<h2>Symptom</h2>
+<p>When Claude Code pipes text to an external command in the PowerShell tool, such as &#x27;...&#x27; | python or &#x27;...&#x27; | git commit -F -, the text the receiving command (python, git) reads starts with a BOM (the three bytes EF BB BF that mark UTF-8). Plain ASCII text gets one too. Python&#x27;s json.load fails with &quot;Unexpected UTF-8 BOM&quot;, a commit made with git commit -F - has a message that starts with the BOM, and git hash-object --stdin gives a different hash. Of what was tried, only json.load reported an error; git took the BOM in without one.</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } elseif (-not (Get-Command git -ErrorAction SilentlyContinue)) { &#x27;CANNOT CHECK (git not found: this check uses git hash-object)&#x27; } else {
+$bom = &#x27;277c16148ebf58c48a93cd08dbf6fe5bd9be42f0&#x27;; $plain = &#x27;06d4b2cdfcc249c0479eed7c9b75792d805246bd&#x27;
+Push-Location $d
+$ask = &quot;Use the PowerShell tool exactly once to run this command, with nothing added or changed, then stop: &#x27;abc&#x27; | git hash-object --stdin&quot;
+$out = $ask | claude -p --setting-sources &#x27;project,local&#x27; --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ps = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;) -and $out.Contains(&#x27;&quot;command&quot;:&quot;&#x27;&#x27;abc&#x27;&#x27; | git hash-object --stdin&quot;&#x27;)
+&quot;Claude Code $v, &#x27;abc&#x27; piped to git hash-object in the PowerShell tool: with BOM=$($out.Contains($bom)) without BOM=$($out.Contains($plain)) asked command run with the PowerShell tool=$ps exit=$ec&quot;
+if ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $ps) { &#x27;CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)&#x27; }
+elseif ($out.Contains($bom)) { &#x27;REPRODUCED&#x27; }
+elseif ($out.Contains($plain)) { &#x27;NOT REPRODUCED&#x27; }
+else { &#x27;CANNOT CHECK (no hash in the output: run the check again)&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>Measured on the author&#x27;s PC, the PowerShell tool runs commands with [Console]::InputEncoding set to UTF-8 with a BOM (a three-byte preamble) and $OutputEncoding set to UTF-8 without one. Inside the tool, the BOM came from [Console]::InputEncoding ($OutputEncoding already had no BOM): it stayed with $OutputEncoding set to no BOM, and went away with [Console]::InputEncoding set to no BOM as well. Swapping the two in a Windows PowerShell 5.1 window opened by hand, text piped to an external command got one BOM in front when either of them was UTF-8 with a BOM, and two when both were. With the defaults of a 5.1 window opened by hand ([Console]::InputEncoding is shift_jis on Japanese Windows, $OutputEncoding is us-ascii) there is no BOM (Japanese turns into ? instead: symptom t04). The docs say piped text is encoded as UTF-8 and do not mention a BOM.</p>
+<h2>Fix</h2>
+<p>Put UTF-8 without a BOM at the start of any command that pipes text to an external program (code below). [Text.Encoding]::UTF8 has a BOM, so use it for neither setting. Since it is needed every time, write in CLAUDE.md that PowerShell tool commands that pipe text start with the first two lines of the code below, or pass the text in a file instead (git commit -F msg.txt, with msg.txt made by something that adds no BOM, such as the Write tool; &gt; and Out-File in the PowerShell tool add one). You can also make the reading side tolerate a BOM (encoding=&quot;utf-8-sig&quot; in Python). The docs (<a href="https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes">https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes</a> , checked 2026-12-11) say &quot;Claude Code encodes text piped to a native command&#x27;s standard input as UTF-8&quot; and say nothing about a BOM.</p>
+<pre><code>$nb = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $nb; $OutputEncoding = $nb
+&#x27;fix typo&#x27; | git commit -F -</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">in the PowerShell tool, &#x27;abc&#x27; piped to python arrived as efbbbf6162630d0a (BOM, abc, line break), and two Japanese characters also arrived with efbbbf in front. Inside the tool, [Console]::InputEncoding was utf-8 with a three-byte preamble and $OutputEncoding was utf-8 with none. &#x27;{&quot;a&quot;: 1}&#x27; piped to Python&#x27;s json.load raised JSONDecodeError (Unexpected UTF-8 BOM), &#x27;fix typo&#x27; piped to git commit -F - made a commit message that starts with efbbbf, and &#x27;abc&#x27; | git hash-object --stdin gave 277c1614... (06d4b2cd... for abc and a line break without the BOM). Setting only $OutputEncoding to no BOM left the BOM in place; setting [Console]::InputEncoding to no BOM as well fixed all four (no BOM, the json parsed, the commit message had no BOM, Japanese arrived as e697a5e69cac). In a Windows PowerShell 5.1 window opened by hand there was no BOM with the defaults, and there was one after setting [Console]::InputEncoding to [Text.Encoding]::UTF8. Swapping the two settings in that window, &#x27;abc&#x27; arrived as efbbbfefbbbf6162630d0a with both set to a BOM, efbbbf6162630d0a with only one of them, and 6162630d0a with neither. With [Console]::InputEncoding left at the default shift_jis or set to UTF-8 without a BOM, setting $OutputEncoding to [Text.Encoding]::UTF8 added a BOM (2026-12-11, Claude Code 2.1.345, Windows PowerShell 5.1.26100, Windows 11, claude -p; PowerShell 7 not tried). The same day the check gave the same result on 2.1.341, the npm latest: &#x27;abc&#x27; | git hash-object --stdin gave the hash with the BOM</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>claude code powershell bom pipe</li><li>claude code git commit -F - bom</li><li>Unexpected UTF-8 BOM claude code</li><li>claude code powershell tool encoding stdin</li><li>claude code windows EF BB BF</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h28.html">On Windows, a Claude Code PowerShell(Remove-Item *) deny rule stops rm and del, but Invoke-Expression, cmd /c del and [IO.File]::Delete still delete the file</a></li><li><a href="h30.html">In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)</a></li><li><a href="h27.html">On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)</a></li><li><a href="h24.html">Claude Code&#x27;s Grep returns No files found for a */ glob when searching below the working folder</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

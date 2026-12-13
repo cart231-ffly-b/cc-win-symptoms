@@ -1,6 +1,6 @@
 # When Claude Code breaks silently on Windows
 
-> Checks which of 43 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
+> Checks which of 46 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
 
 `irm https://cart231-ffly-b.github.io/cc-win-symptoms/doctor.ps1 | iex`
 
@@ -36,6 +36,9 @@
 - [Claude Code's Edit and Write silently strip trailing whitespace outside .md files (tabs-to-spaces just deletes the tabs)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h22.html)
 - [Claude Code's Grep returns No files found for a */ glob when searching below the working folder](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h24.html)
 - [On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html)
+- [On Windows, a Claude Code PowerShell(Remove-Item *) deny rule stops rm and del, but Invoke-Expression, cmd /c del and [IO.File]::Delete still delete the file](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h28.html)
+- [In Claude Code's PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html)
+- [In Claude Code's PowerShell tool on Windows, files written with > or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html)
 
 ## PowerShell, Python, cmd
 

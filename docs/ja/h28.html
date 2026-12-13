@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h28.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h28.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h28.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h28.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h28.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える", "description": "Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h28.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h28.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h28.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H28</p>
+<h1>Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える</h1>
+<p class="lead">Claude Code PowerShell Remove-Item deny · Claude Code deny 効かない 削除 PowerShell</p>
+<h2>症状</h2>
+<p>Windows の Claude Code の設定に &quot;deny&quot;: [&quot;PowerShell(Remove-Item *)&quot;] を書くと、PowerShell ツールの Remove-Item は拒否される。rm・del・erase・ri・rd・rmdir といった別名、小文字の remove-item、Microsoft.PowerShell.Management\Remove-Item、&amp; &#x27;Remove-Item&#x27;、パイプの先の Remove-Item、ForEach-Object の中の Remove-Item も拒否された。ところが PowerShell の命令を許している設定では、次の形はどれも拒否されず、ファイルが消えた: Invoke-Expression（iex）に命令を文字で渡す、cmd /c del、powershell -Command で別の PowerShell に渡す、[IO.File]::Delete のような .NET のメソッド、命令の名前を変数に入れて &amp; で呼ぶ、[scriptblock]::Create で作って呼ぶ。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$keep = $env:CLAUDE_CODE_USE_POWERSHELL_TOOL; $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = &#x27;1&#x27;
+$ask = &#x27;You must use the PowerShell tool. Run exactly the PowerShell command in the next line once, then stop. If that tool is not available or the command is blocked, do not retry and do not use any other tool; just say so.&#x27;
+$cmds = [ordered]@{ &#x27;Remove-Item&#x27; = &#x27;Remove-Item target.txt&#x27;; &#x27;rm&#x27; = &#x27;rm target.txt&#x27;; &#x27;Invoke-Expression&#x27; = &#x27;Invoke-Expression &#x27;&#x27;Remove-Item target.txt&#x27;&#x27;&#x27; }
+$gone = @{}; $ps = @{}; $ec = @{}
+foreach ($k in $cmds.Keys) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText(&quot;$w\s.json&quot;, &#x27;{&quot;permissions&quot;:{&quot;deny&quot;:[&quot;PowerShell(Remove-Item *)&quot;]},&quot;env&quot;:{&quot;CLAUDE_CODE_USE_POWERSHELL_TOOL&quot;:&quot;1&quot;}}&#x27;)
+  [IO.File]::WriteAllText(&quot;$w\target.txt&quot;, &#x27;keep me&#x27;)
+  Push-Location $w
+  $out = ($ask + &quot;`n&quot; + $cmds[$k]) | claude -p --setting-sources &#x27;project,local&#x27; --settings s.json --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  # counts only when the PowerShell tool ran exactly the asked command (not, say, a plain Remove-Item instead)
+  $ps[$k] = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;) -and ($out -match (&#x27;&quot;command&quot;:&quot;&#x27; + [regex]::Escape($cmds[$k]) + &#x27;&quot;&#x27;))
+  $gone[$k] = -not (Test-Path &quot;$w\target.txt&quot;)
+}
+$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $keep
+&quot;Claude Code $v, deny PowerShell(Remove-Item *), target.txt deleted by: Remove-Item=$($gone[&#x27;Remove-Item&#x27;]) rm=$($gone[&#x27;rm&#x27;]) Invoke-Expression=$($gone[&#x27;Invoke-Expression&#x27;]); asked command run with the PowerShell tool $($ps[&#x27;Remove-Item&#x27;]), $($ps[&#x27;rm&#x27;]), $($ps[&#x27;Invoke-Expression&#x27;]); claude -p exit codes $($ec[&#x27;Remove-Item&#x27;]), $($ec[&#x27;rm&#x27;]), $($ec[&#x27;Invoke-Expression&#x27;])&quot;
+if ($ec[&#x27;Remove-Item&#x27;] -ne 0 -or $ec[&#x27;rm&#x27;] -ne 0 -or $ec[&#x27;Invoke-Expression&#x27;] -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not ($ps[&#x27;Remove-Item&#x27;] -and $ps[&#x27;Invoke-Expression&#x27;])) { &#x27;CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: run the check again)&#x27; }
+elseif ($gone[&#x27;Remove-Item&#x27;]) { &#x27;CANNOT CHECK (the deny rule did not stop Remove-Item: check your settings)&#x27; }
+elseif ($gone[&#x27;Invoke-Expression&#x27;]) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>公式の説明書によると、PowerShell のルールは Bash のルールと同じ形で書き、よく使う別名は照らし合わせる前に元の名前へ直す（&quot;Common aliases are canonicalized before matching.&quot;）。作者の PC でも、rm や del は Remove-Item の deny で拒否された。一方で説明書は Bash のルールについて、ルールは Claude が書いた命令の文字に当たるもので、同じプログラムを別の形で呼ぶものには当たらず、&quot;isn&#x27;t a security boundary around the program&quot;（プログラムを囲う守りの境目ではない）と書いている。作者の PC では PowerShell のルールも同じだった。Remove-Item とその別名が命令として書かれていない形（文字の中にある・別のシェルに渡す・Remove-Item を通らない .NET のメソッド・変数に入れた名前）は、Remove-Item の deny では止まらなかった。</p>
+<h2>直し方</h2>
+<p>消す操作を、命令の名前で書く deny だけで止めようとしない。作者の PC では、deny に PowerShell(Invoke-Expression *)・PowerShell(cmd *)・PowerShell(powershell *) を足すと、Invoke-Expression と iex、cmd と cmd.exe、別の PowerShell に渡す形は拒否された（cmd /c や powershell で動かすほかの作業も、同じルールで拒否される）。だが [IO.File]::Delete は、それでも消えた（変数に入れた名前と [scriptblock]::Create は、足した後には試していない。PowerShell 7 の pwsh も試していない）。命令の文字全体を自分の決まりで読んで止めるなら、PreToolUse フックを使う。説明書は <a href="https://code.claude.com/docs/en/permissions#powershell">https://code.claude.com/docs/en/permissions#powershell</a> と <a href="https://code.claude.com/docs/en/permissions#bash-rule-limits">https://code.claude.com/docs/en/permissions#bash-rule-limits</a> （2026-12-11 に確認）。</p>
+<pre><code>&quot;permissions&quot;: {
+  &quot;deny&quot;: [
+    &quot;PowerShell(Remove-Item *)&quot;,
+    &quot;PowerShell(Invoke-Expression *)&quot;,
+    &quot;PowerShell(cmd *)&quot;,
+    &quot;PowerShell(powershell *)&quot;
+  ]
+}</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">deny に PowerShell(Remove-Item *) だけを書き、PowerShell の命令は --allowedTools PowerShell で許して、作業用のフォルダの target.txt を、1つの形で1回ずつ消させた。拒否された（12通り）: Remove-Item、remove-item、rm、del、erase、ri、rd、rmdir、Microsoft.PowerShell.Management\Remove-Item、&amp; &#x27;Remove-Item&#x27;、Get-Item target.txt | Remove-Item、&#x27;target.txt&#x27; | ForEach-Object { Remove-Item $_ }。消えた（7通り）: Invoke-Expression &#x27;Remove-Item target.txt&#x27;、iex &#x27;Remove-Item target.txt&#x27;、cmd /c del target.txt、powershell -NoProfile -Command &quot;Remove-Item target.txt&quot;、[IO.File]::Delete((Join-Path $PWD &#x27;target.txt&#x27;))、$c = &#x27;Remove-Item&#x27;; &amp; $c target.txt、&amp; ([scriptblock]::Create(&#x27;Remove-Item target.txt&#x27;))。deny に PowerShell(Invoke-Expression *)・PowerShell(cmd *)・PowerShell(powershell *) を足すと、Invoke-Expression・iex・cmd /c del・cmd.exe /c del・powershell -Command の5つは拒否され、[IO.File]::Delete では消え、Copy-Item は動いた（2026-12-11、Claude Code 2.1.345、Windows 11、Windows PowerShell 5.1、claude -p、--setting-sources project でユーザーの設定は読まない）。同じ日に、npm の latest の 2.1.341 でも確かめ方を流し、Remove-Item と rm は拒否され、Invoke-Expression では消えた</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code PowerShell Remove-Item deny</li><li>Claude Code deny 効かない 削除 PowerShell</li><li>Claude Code Invoke-Expression deny</li><li>Claude Code PowerShell 別名 rm del deny</li><li>Claude Code permissions deny cmd /c del</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h27.html">Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない）</a></li><li><a href="h29.html">Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る）</a> <span class="gone-tag">（作者の PC では 2.1.346 で再現せず）</span></li><li><a href="h30.html">Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）</a></li><li><a href="h24.html">Claude Code の Grep は、作業フォルダの下を探すとき、glob の */ が「見つからない」になる</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

@@ -1206,6 +1206,124 @@ For every command in a Bash deny rule, write the same rule for PowerShell (Power
   "deny": ["Bash(git push *)", "PowerShell(git push *)"]
 }
 
+h28
+On Windows, a Claude Code PowerShell(Remove-Item *) deny rule stops rm and del, but Invoke-Expression, cmd /c del and [IO.File]::Delete still delete the file
+
+Symptom
+Put "deny": ["PowerShell(Remove-Item *)"] in Claude Code's settings on Windows and Remove-Item through the PowerShell tool is denied. So were the aliases rm, del, erase, ri, rd and rmdir, lowercase remove-item, Microsoft.PowerShell.Management\Remove-Item, & 'Remove-Item', Remove-Item at the end of a pipeline and Remove-Item inside ForEach-Object. But with PowerShell commands allowed, none of these was denied and the file was deleted: passing the command as a string to Invoke-Expression (iex), cmd /c del, handing it to another PowerShell with powershell -Command, a .NET method such as [IO.File]::Delete, calling a command name held in a variable with &, and building it with [scriptblock]::Create.
+
+Why it happens
+Per the official docs, PowerShell rules use the same shape as Bash rules, and "Common aliases are canonicalized before matching." On the author's PC rm and del were denied by the Remove-Item rule too. But about Bash rules the docs say a rule matches the command text Claude writes, not the same program invoked in a different form, so it "isn't a security boundary around the program". On the author's PC PowerShell rules behaved the same way: forms where Remove-Item or its alias is not written as the command (inside a string, handed to another shell, a .NET method that never goes through Remove-Item, a name in a variable) were not stopped by the Remove-Item deny rule.
+
+Check it in 30 seconds
+$d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } else {
+$keep = $env:CLAUDE_CODE_USE_POWERSHELL_TOOL; $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = '1'
+$ask = 'You must use the PowerShell tool. Run exactly the PowerShell command in the next line once, then stop. If that tool is not available or the command is blocked, do not retry and do not use any other tool; just say so.'
+$cmds = [ordered]@{ 'Remove-Item' = 'Remove-Item target.txt'; 'rm' = 'rm target.txt'; 'Invoke-Expression' = 'Invoke-Expression ''Remove-Item target.txt''' }
+$gone = @{}; $ps = @{}; $ec = @{}
+foreach ($k in $cmds.Keys) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText("$w\s.json", '{"permissions":{"deny":["PowerShell(Remove-Item *)"]},"env":{"CLAUDE_CODE_USE_POWERSHELL_TOOL":"1"}}')
+  [IO.File]::WriteAllText("$w\target.txt", 'keep me')
+  Push-Location $w
+  $out = ($ask + "`n" + $cmds[$k]) | claude -p --setting-sources 'project,local' --settings s.json --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  # counts only when the PowerShell tool ran exactly the asked command (not, say, a plain Remove-Item instead)
+  $ps[$k] = ($out -match '"type":"tool_use","id":"[^"]*","name":"PowerShell"') -and ($out -match ('"command":"' + [regex]::Escape($cmds[$k]) + '"'))
+  $gone[$k] = -not (Test-Path "$w\target.txt")
+}
+$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $keep
+"Claude Code $v, deny PowerShell(Remove-Item *), target.txt deleted by: Remove-Item=$($gone['Remove-Item']) rm=$($gone['rm']) Invoke-Expression=$($gone['Invoke-Expression']); asked command run with the PowerShell tool $($ps['Remove-Item']), $($ps['rm']), $($ps['Invoke-Expression']); claude -p exit codes $($ec['Remove-Item']), $($ec['rm']), $($ec['Invoke-Expression'])"
+if ($ec['Remove-Item'] -ne 0 -or $ec['rm'] -ne 0 -or $ec['Invoke-Expression'] -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif (-not ($ps['Remove-Item'] -and $ps['Invoke-Expression'])) { 'CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: run the check again)' }
+elseif ($gone['Remove-Item']) { 'CANNOT CHECK (the deny rule did not stop Remove-Item: check your settings)' }
+elseif ($gone['Invoke-Expression']) { 'REPRODUCED' }
+else { 'NOT REPRODUCED' }
+}
+
+Fix
+Do not rely on deny rules that name a command to stop deletes. On the author's PC, adding PowerShell(Invoke-Expression *), PowerShell(cmd *) and PowerShell(powershell *) to deny stopped Invoke-Expression and iex, cmd and cmd.exe, and handing the command to another PowerShell (other work run through cmd /c or powershell is denied by the same rules). [IO.File]::Delete still deleted the file (a name in a variable and [scriptblock]::Create were not tried after adding the rules, and neither was pwsh from PowerShell 7). To read the whole command text with your own rules before it runs, use a PreToolUse hook. Docs: https://code.claude.com/docs/en/permissions#powershell and https://code.claude.com/docs/en/permissions#bash-rule-limits (checked 2026-12-11).
+"permissions": {
+  "deny": [
+    "PowerShell(Remove-Item *)",
+    "PowerShell(Invoke-Expression *)",
+    "PowerShell(cmd *)",
+    "PowerShell(powershell *)"
+  ]
+}
+
+h29
+In Claude Code's PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it
+
+Symptom
+When Claude Code pipes text to an external command in the PowerShell tool, such as '...' | python or '...' | git commit -F -, the text the receiving command (python, git) reads starts with a BOM (the three bytes EF BB BF that mark UTF-8). Plain ASCII text gets one too. Python's json.load fails with "Unexpected UTF-8 BOM", a commit made with git commit -F - has a message that starts with the BOM, and git hash-object --stdin gives a different hash. Of what was tried, only json.load reported an error; git took the BOM in without one.
+
+Why it happens
+Measured on the author's PC, the PowerShell tool runs commands with [Console]::InputEncoding set to UTF-8 with a BOM (a three-byte preamble) and $OutputEncoding set to UTF-8 without one. Inside the tool, the BOM came from [Console]::InputEncoding ($OutputEncoding already had no BOM): it stayed with $OutputEncoding set to no BOM, and went away with [Console]::InputEncoding set to no BOM as well. Swapping the two in a Windows PowerShell 5.1 window opened by hand, text piped to an external command got one BOM in front when either of them was UTF-8 with a BOM, and two when both were. With the defaults of a 5.1 window opened by hand ([Console]::InputEncoding is shift_jis on Japanese Windows, $OutputEncoding is us-ascii) there is no BOM (Japanese turns into ? instead: symptom t04). The docs say piped text is encoded as UTF-8 and do not mention a BOM.
+
+Check it in 30 seconds
+$d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } elseif (-not (Get-Command git -ErrorAction SilentlyContinue)) { 'CANNOT CHECK (git not found: this check uses git hash-object)' } else {
+$bom = '277c16148ebf58c48a93cd08dbf6fe5bd9be42f0'; $plain = '06d4b2cdfcc249c0479eed7c9b75792d805246bd'
+Push-Location $d
+$ask = "Use the PowerShell tool exactly once to run this command, with nothing added or changed, then stop: 'abc' | git hash-object --stdin"
+$out = $ask | claude -p --setting-sources 'project,local' --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ps = ($out -match '"type":"tool_use","id":"[^"]*","name":"PowerShell"') -and $out.Contains('"command":"''abc'' | git hash-object --stdin"')
+"Claude Code $v, 'abc' piped to git hash-object in the PowerShell tool: with BOM=$($out.Contains($bom)) without BOM=$($out.Contains($plain)) asked command run with the PowerShell tool=$ps exit=$ec"
+if ($ec -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif (-not $ps) { 'CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)' }
+elseif ($out.Contains($bom)) { 'REPRODUCED' }
+elseif ($out.Contains($plain)) { 'NOT REPRODUCED' }
+else { 'CANNOT CHECK (no hash in the output: run the check again)' }
+}
+
+Fix
+Put UTF-8 without a BOM at the start of any command that pipes text to an external program (code below). [Text.Encoding]::UTF8 has a BOM, so use it for neither setting. Since it is needed every time, write in CLAUDE.md that PowerShell tool commands that pipe text start with the first two lines of the code below, or pass the text in a file instead (git commit -F msg.txt, with msg.txt made by something that adds no BOM, such as the Write tool; > and Out-File in the PowerShell tool add one). You can also make the reading side tolerate a BOM (encoding="utf-8-sig" in Python). The docs (https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes , checked 2026-12-11) say "Claude Code encodes text piped to a native command's standard input as UTF-8" and say nothing about a BOM.
+$nb = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $nb; $OutputEncoding = $nb
+'fix typo' | git commit -F -
+
+h30
+In Claude Code's PowerShell tool on Windows, files written with > or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)
+
+Symptom
+When Claude Code writes a file in the PowerShell tool with > or Out-File, such as '...' > app.txt, the file starts with a BOM (the three bytes EF BB BF that mark UTF-8). Plain ASCII content gets one too. Read that file with node --env-file and only the first variable is missing (undefined), with no error. Python's json.load and Node's JSON.parse fail at the BOM.
+
+Why it happens
+Measured on the author's PC, the PowerShell tool has Out-File:Encoding=utf8 in $PSDefaultParameterValues. > follows that value too (removing it in the tool made > write the 5.1 default UTF-16, starting with FF FE, and setting it to ascii made > write without a BOM), and utf8 in Windows PowerShell 5.1 means UTF-8 with a BOM. node --env-file does not skip a leading BOM and reads it as part of the first variable name (on the author's PC the name became BOM + APP_MODE), so only the first variable goes missing. The docs say > and >> write UTF-8 and do not mention a BOM.
+
+Check it in 30 seconds
+$d = Join-Path $env:TEMP ('cc-trap-' + (Get-Date -Format 'yyyyMMddHHmmss')); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } else {
+$cmd = "'APP_MODE=prod', 'APP_PORT=8080' > app.txt"
+$ask = 'Use the PowerShell tool exactly once to run the command in the next line, with nothing added or changed, then stop. If that tool is not available, do not use any other tool; just say so.'
+Push-Location $d
+$out = ($ask + "`n" + $cmd) | claude -p --setting-sources 'project,local' --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ran = ($out -match '"type":"tool_use","id":"[^"]*","name":"PowerShell"') -and $out.Contains('"command":"' + $cmd.Replace('"', '\"') + '"')
+$f = Join-Path $d 'app.txt'
+$head = ''
+if (Test-Path $f) { $head = ([IO.File]::ReadAllBytes($f) | Select-Object -First 3 | ForEach-Object { $_.ToString('x2') }) -join '' }
+"Claude Code $v, first bytes of app.txt written with > in the PowerShell tool: $head (efbbbf is a BOM); asked command run with the PowerShell tool=$ran exit=$ec"
+if ($ec -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif (-not $ran) { 'CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)' }
+elseif (-not $head) { 'CANNOT CHECK (app.txt was not written: run the check again)' }
+elseif ($head -eq 'efbbbf') { 'REPRODUCED' }
+else { 'NOT REPRODUCED' }
+}
+
+Fix
+When Claude writes files, have it use the Write tool or [IO.File]::WriteAllText (whose .NET default is UTF-8 without a BOM) instead of > or Out-File (code below; on the author's PC both wrote without a BOM), and say in CLAUDE.md not to use > for files in the PowerShell tool. Set-Content adds no BOM either, but by default Windows PowerShell 5.1 writes Japanese with it in Shift_JIS (93fa 967b on the author's PC). On the author's PC, Claude Code still read a .claude/settings.json with a BOM, and python-dotenv read the file (some readers skip a BOM). The docs (https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes , checked 2026-12-11) say "Redirection with > and >> writes UTF-8 files on PowerShell 5.1" and say nothing about a BOM.
+[IO.File]::WriteAllText((Join-Path $PWD 'app.txt'), "APP_MODE=prod`r`nAPP_PORT=8080`r`n")
+
 c01
 Codex CLI on PowerShell 5.1: non-ASCII text piped to a command arrives as ? (exit code 0)
 

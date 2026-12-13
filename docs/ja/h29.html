@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る） | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h29.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h29.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h29.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る） | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h29.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る）", "description": "Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h29.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る）", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h29.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h29.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H29</p>
+<h1>Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る）</h1>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.345 までは再現し、2.1.346 では再現しませんでした（2026-12-13 に確認）。</p>
+<p class="lead">Claude Code PowerShell BOM パイプ · Claude Code git commit -F - BOM</p>
+<h2>症状</h2>
+<p>Claude Code が PowerShell ツールで、&#x27;…&#x27; | python や &#x27;…&#x27; | git commit -F - のように外の命令へ文字をパイプで渡すと、受け取った命令（python や git）が読む文字の先頭に BOM（UTF-8 の印として先頭に置く3バイト、EF BB BF）が付く。英字だけの文字でも付く。Python の json.load は「Unexpected UTF-8 BOM」で落ち、git commit -F - で作ったコミットの文は BOM で始まり、git hash-object --stdin のハッシュも変わる。試した中でエラーになったのは json.load だけで、git はエラーを出さずに BOM ごと受け取った。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } elseif (-not (Get-Command git -ErrorAction SilentlyContinue)) { &#x27;CANNOT CHECK (git not found: this check uses git hash-object)&#x27; } else {
+$bom = &#x27;277c16148ebf58c48a93cd08dbf6fe5bd9be42f0&#x27;; $plain = &#x27;06d4b2cdfcc249c0479eed7c9b75792d805246bd&#x27;
+Push-Location $d
+$ask = &quot;Use the PowerShell tool exactly once to run this command, with nothing added or changed, then stop: &#x27;abc&#x27; | git hash-object --stdin&quot;
+$out = $ask | claude -p --setting-sources &#x27;project,local&#x27; --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ps = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;) -and $out.Contains(&#x27;&quot;command&quot;:&quot;&#x27;&#x27;abc&#x27;&#x27; | git hash-object --stdin&quot;&#x27;)
+&quot;Claude Code $v, &#x27;abc&#x27; piped to git hash-object in the PowerShell tool: with BOM=$($out.Contains($bom)) without BOM=$($out.Contains($plain)) asked command run with the PowerShell tool=$ps exit=$ec&quot;
+if ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $ps) { &#x27;CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)&#x27; }
+elseif ($out.Contains($bom)) { &#x27;REPRODUCED&#x27; }
+elseif ($out.Contains($plain)) { &#x27;NOT REPRODUCED&#x27; }
+else { &#x27;CANNOT CHECK (no hash in the output: run the check again)&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>作者の PC で測ると、PowerShell ツールの中では [Console]::InputEncoding が BOM 付きの UTF-8（前置きの3バイトあり）、$OutputEncoding が BOM なしの UTF-8 になっていた。ツールの中で BOM を足していたのは [Console]::InputEncoding だった（$OutputEncoding はもう BOM なしだった）。$OutputEncoding を BOM なしにしても付いたままで、[Console]::InputEncoding も BOM なしにすると消えた。手で開いた Windows PowerShell 5.1 で2つを入れ替えて測ると、どちらか一方でも BOM 付きの UTF-8 なら、外の命令に渡す文字の先頭に BOM が1つ付き、両方なら2つ付いた。手で開いた 5.1 の既定（[Console]::InputEncoding が shift_jis、$OutputEncoding が us-ascii）では BOM は付かない（代わりに日本語が ? になる。症状 t04）。説明書はパイプの文字を UTF-8 で渡すとだけ書き、BOM には触れていない。</p>
+<h2>直し方</h2>
+<p>外の命令に文字をパイプで渡す命令の頭に、BOM なしの UTF-8 を置く（下のコード）。[Text.Encoding]::UTF8 は BOM 付きなので、どちらの設定にも使わない。毎回のことなので、CLAUDE.md に「PowerShell ツールでパイプを使うときは、下のコードの最初の2行を頭に置く」と書くか、文字はファイルで渡す（git commit -F msg.txt のように。msg.txt は Write ツールなど BOM を付けない方法で作る。PowerShell ツールの &gt; や Out-File で作ると BOM が付く）。読む側を BOM に強くする手もある（Python なら encoding=&quot;utf-8-sig&quot;）。説明書（<a href="https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes">https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes</a> 、2026-12-11 に確認）には &quot;Claude Code encodes text piped to a native command&#x27;s standard input as UTF-8&quot; とあり、BOM が付くことは書いていない。</p>
+<pre><code>$nb = New-Object System.Text.UTF8Encoding $false
+[Console]::InputEncoding = $nb; $OutputEncoding = $nb
+&#x27;fix typo&#x27; | git commit -F -</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">PowerShell ツールで &#x27;abc&#x27; を python に渡すと、受け取ったのは efbbbf6162630d0a（BOM＋abc＋改行）、日本語の2文字でも先頭に efbbbf が付いた。ツールの中の [Console]::InputEncoding は utf-8 で前置き3バイト、$OutputEncoding は utf-8 で前置き0バイト。&#x27;{&quot;a&quot;: 1}&#x27; を python の json.load に渡すと JSONDecodeError（Unexpected UTF-8 BOM）、&#x27;fix typo&#x27; を git commit -F - に渡すとコミットの文が efbbbf で始まり、&#x27;abc&#x27; | git hash-object --stdin は 277c1614…（BOM なしの abc＋改行なら 06d4b2cd…）。$OutputEncoding だけを BOM なしにしても BOM は付いたまま。[Console]::InputEncoding も BOM なしにすると、4つとも直った（BOM なし、json は読めた、コミットの文は BOM なし、日本語は e697a5e69cac）。手で開いた Windows PowerShell 5.1 では、既定では付かず、[Console]::InputEncoding を [Text.Encoding]::UTF8 にすると付いた。同じ窓で2つの設定を入れ替えると、&#x27;abc&#x27; は、両方 BOM 付きで efbbbfefbbbf6162630d0a、どちらか一方だけ BOM 付きで efbbbf6162630d0a、両方 BOM なしで 6162630d0a として届いた。[Console]::InputEncoding が既定の shift_jis のままでも BOM なしの UTF-8 でも、$OutputEncoding を [Text.Encoding]::UTF8 にすると BOM が付いた（2026-12-11、Claude Code 2.1.345、Windows PowerShell 5.1.26100、Windows 11、claude -p。PowerShell 7 は試していない）。同じ日に、npm の latest の 2.1.341 でも確かめ方を流し、&#x27;abc&#x27; | git hash-object --stdin は BOM 付きのハッシュになった</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code PowerShell BOM パイプ</li><li>Claude Code git commit -F - BOM</li><li>Unexpected UTF-8 BOM Claude Code</li><li>Claude Code PowerShell ツール 文字コード パイプ</li><li>Claude Code Windows EF BB BF</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h28.html">Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える</a></li><li><a href="h30.html">Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）</a></li><li><a href="h27.html">Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない）</a></li><li><a href="h24.html">Claude Code の Grep は、作業フォルダの下を探すとき、glob の */ が「見つからない」になる</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

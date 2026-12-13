@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse) | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h30.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse) | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "In Claude Code's PowerShell tool on Windows, files written with > or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)", "description": "In Claude Code's PowerShell tool on Windows, files written with > or Out-File get a BOM. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "In Claude Code's PowerShell tool on Windows, files written with > or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h30.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H30</p>
+<h1>In Claude Code&#x27;s PowerShell tool on Windows, files written with &gt; or Out-File get a BOM (node --env-file silently drops the first variable, and JSON fails to parse)</h1>
+<p class="lead">claude code powershell redirection bom · claude code &gt; file bom</p>
+<h2>Symptom</h2>
+<p>When Claude Code writes a file in the PowerShell tool with &gt; or Out-File, such as &#x27;...&#x27; &gt; app.txt, the file starts with a BOM (the three bytes EF BB BF that mark UTF-8). Plain ASCII content gets one too. Read that file with node --env-file and only the first variable is missing (undefined), with no error. Python&#x27;s json.load and Node&#x27;s JSON.parse fail at the BOM.</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$cmd = &quot;&#x27;APP_MODE=prod&#x27;, &#x27;APP_PORT=8080&#x27; &gt; app.txt&quot;
+$ask = &#x27;Use the PowerShell tool exactly once to run the command in the next line, with nothing added or changed, then stop. If that tool is not available, do not use any other tool; just say so.&#x27;
+Push-Location $d
+$out = ($ask + &quot;`n&quot; + $cmd) | claude -p --setting-sources &#x27;project,local&#x27; --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ran = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;) -and $out.Contains(&#x27;&quot;command&quot;:&quot;&#x27; + $cmd.Replace(&#x27;&quot;&#x27;, &#x27;\&quot;&#x27;) + &#x27;&quot;&#x27;)
+$f = Join-Path $d &#x27;app.txt&#x27;
+$head = &#x27;&#x27;
+if (Test-Path $f) { $head = ([IO.File]::ReadAllBytes($f) | Select-Object -First 3 | ForEach-Object { $_.ToString(&#x27;x2&#x27;) }) -join &#x27;&#x27; }
+&quot;Claude Code $v, first bytes of app.txt written with &gt; in the PowerShell tool: $head (efbbbf is a BOM); asked command run with the PowerShell tool=$ran exit=$ec&quot;
+if ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $ran) { &#x27;CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)&#x27; }
+elseif (-not $head) { &#x27;CANNOT CHECK (app.txt was not written: run the check again)&#x27; }
+elseif ($head -eq &#x27;efbbbf&#x27;) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>Measured on the author&#x27;s PC, the PowerShell tool has Out-File:Encoding=utf8 in $PSDefaultParameterValues. &gt; follows that value too (removing it in the tool made &gt; write the 5.1 default UTF-16, starting with FF FE, and setting it to ascii made &gt; write without a BOM), and utf8 in Windows PowerShell 5.1 means UTF-8 with a BOM. node --env-file does not skip a leading BOM and reads it as part of the first variable name (on the author&#x27;s PC the name became BOM + APP_MODE), so only the first variable goes missing. The docs say &gt; and &gt;&gt; write UTF-8 and do not mention a BOM.</p>
+<h2>Fix</h2>
+<p>When Claude writes files, have it use the Write tool or [IO.File]::WriteAllText (whose .NET default is UTF-8 without a BOM) instead of &gt; or Out-File (code below; on the author&#x27;s PC both wrote without a BOM), and say in CLAUDE.md not to use &gt; for files in the PowerShell tool. Set-Content adds no BOM either, but by default Windows PowerShell 5.1 writes Japanese with it in Shift_JIS (93fa 967b on the author&#x27;s PC). On the author&#x27;s PC, Claude Code still read a .claude/settings.json with a BOM, and python-dotenv read the file (some readers skip a BOM). The docs (<a href="https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes">https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes</a> , checked 2026-12-11) say &quot;Redirection with &gt; and &gt;&gt; writes UTF-8 files on PowerShell 5.1&quot; and say nothing about a BOM.</p>
+<pre><code>[IO.File]::WriteAllText((Join-Path $PWD &#x27;app.txt&#x27;), &quot;APP_MODE=prod`r`nAPP_PORT=8080`r`n&quot;)</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">in the PowerShell tool, &#x27;APP_MODE=prod&#x27;, &#x27;APP_PORT=8080&#x27; &gt; app.txt made an app.txt that starts with efbbbf, and node --env-file=app.txt gave APP_MODE undefined and APP_PORT 8080. Written with [IO.File]::WriteAllText or Set-Content, the file had no BOM and both prod and 8080 were read. Inside the tool, $PSDefaultParameterValues had Out-File:Encoding=utf8; with it removed, &#x27;abc&#x27; &gt; wrote fffe6100620063000d000a00, and with it set to ascii, 6162630d0a. &#x27;{&quot;a&quot;: 1}&#x27; &gt; a.json started with efbbbf, Python&#x27;s json.load raised JSONDecodeError (Unexpected UTF-8 BOM) and Node&#x27;s JSON.parse raised SyntaxError. Two Japanese characters were written as efbbbf e697a5 e69cac (UTF-8 with a BOM) by &gt; and Out-File, e697a5 e69cac (UTF-8 without a BOM) by [IO.File]::WriteAllText, and 93fa 967b (Shift_JIS) by Set-Content. An a.json written with the Write tool had no BOM (it starts with 7b). The variable names node read were APP_PORT and BOM + APP_MODE. Not affected by the BOM: Claude Code&#x27;s own .claude/settings.json (with no settings the PowerShell tool was there, and a deny rule saved with a BOM still removed it), python-dotenv 1.2.4, and a patch given to git apply --check (2026-12-11, Claude Code 2.1.345, Windows PowerShell 5.1.26100, Windows 11, Node.js v24.22.1, Python 3.13.15, claude -p; PowerShell 7 not tried). The same day the check gave the same result on 2.1.341, the npm latest: app.txt written with &gt; started with efbbbf. A .cmd file is affected: with a BOM, the first line (@echo off or echo alike) failed as not recognized, the second line still ran, and the exit code was 0 (2026-12-13)</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>claude code powershell redirection bom</li><li>claude code &gt; file bom</li><li>node --env-file first variable undefined bom</li><li>claude code out-file utf8 bom</li><li>Unexpected UTF-8 BOM claude code json</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h29.html">In Claude Code&#x27;s PowerShell tool on Windows, text piped to an external command starts with a BOM (EF BB BF), so JSON fails to parse and git commit messages carry it</a> <span class="gone-tag">(did not reproduce in 2.1.346 on the author's PC)</span></li><li><a href="h28.html">On Windows, a Claude Code PowerShell(Remove-Item *) deny rule stops rm and del, but Invoke-Expression, cmd /c del and [IO.File]::Delete still delete the file</a></li><li><a href="h27.html">On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)</a></li><li><a href="h24.html">Claude Code&#x27;s Grep returns No files found for a */ glob when searching below the working folder</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない） | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h30.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h30.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h30.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない） | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h30.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code の PowerShell ツールで、> や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）", "description": "Windows の Claude Code の PowerShell ツールで、> や Out-File で書いたファイルが BOM 付きになる（node --env-file。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h30.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code の PowerShell ツールで、> や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h30.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h30.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H30</p>
+<h1>Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）</h1>
+<p class="lead">Claude Code PowerShell リダイレクト BOM · Claude Code &gt; ファイル BOM</p>
+<h2>症状</h2>
+<p>Claude Code が PowerShell ツールで、&#x27;…&#x27; &gt; app.txt のような &gt; や Out-File でファイルを書くと、ファイルの先頭に BOM（UTF-8 の印として先頭に置く3バイト、EF BB BF）が付く。英字だけの中身でも付く。そのファイルを node --env-file で読むと、最初の変数だけが読まれず（undefined）、エラーは出ない。Python の json.load と Node の JSON.parse は、BOM のところで落ちる。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$cmd = &quot;&#x27;APP_MODE=prod&#x27;, &#x27;APP_PORT=8080&#x27; &gt; app.txt&quot;
+$ask = &#x27;Use the PowerShell tool exactly once to run the command in the next line, with nothing added or changed, then stop. If that tool is not available, do not use any other tool; just say so.&#x27;
+Push-Location $d
+$out = ($ask + &quot;`n&quot; + $cmd) | claude -p --setting-sources &#x27;project,local&#x27; --allowedTools PowerShell --output-format stream-json --verbose | Out-String
+$ec = $LASTEXITCODE
+Pop-Location
+$ran = ($out -match &#x27;&quot;type&quot;:&quot;tool_use&quot;,&quot;id&quot;:&quot;[^&quot;]*&quot;,&quot;name&quot;:&quot;PowerShell&quot;&#x27;) -and $out.Contains(&#x27;&quot;command&quot;:&quot;&#x27; + $cmd.Replace(&#x27;&quot;&#x27;, &#x27;\&quot;&#x27;) + &#x27;&quot;&#x27;)
+$f = Join-Path $d &#x27;app.txt&#x27;
+$head = &#x27;&#x27;
+if (Test-Path $f) { $head = ([IO.File]::ReadAllBytes($f) | Select-Object -First 3 | ForEach-Object { $_.ToString(&#x27;x2&#x27;) }) -join &#x27;&#x27; }
+&quot;Claude Code $v, first bytes of app.txt written with &gt; in the PowerShell tool: $head (efbbbf is a BOM); asked command run with the PowerShell tool=$ran exit=$ec&quot;
+if ($ec -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif (-not $ran) { &#x27;CANNOT CHECK (Claude did not run the asked command with the PowerShell tool: check that it is on, see h27)&#x27; }
+elseif (-not $head) { &#x27;CANNOT CHECK (app.txt was not written: run the check again)&#x27; }
+elseif ($head -eq &#x27;efbbbf&#x27;) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>作者の PC で測ると、PowerShell ツールの中では $PSDefaultParameterValues に Out-File:Encoding=utf8 が入っていた。&gt; もこの値に従う（ツールの中でこの値を外すと、&gt; は 5.1 の既定の UTF-16〈先頭が FF FE〉で書き、ascii にすると BOM なしで書いた）。Windows PowerShell 5.1 の utf8 は BOM 付きの UTF-8 を書く。node --env-file は先頭の BOM を読み飛ばさず、BOM と最初の変数名をつなげた名前（作者の PC では「BOM＋APP_MODE」）として読むので、最初の変数だけが見つからなくなる。説明書は &gt; と &gt;&gt; が UTF-8 で書くとだけ書き、BOM には触れていない。</p>
+<h2>直し方</h2>
+<p>Claude にファイルを書かせるときは、&gt; や Out-File ではなく、Write ツールか [IO.File]::WriteAllText（.NET の既定は BOM なしの UTF-8）を使わせる（下のコード。作者の PC では、どちらで書いた物も BOM なしだった）。CLAUDE.md に「PowerShell ツールでファイルを書くときは &gt; を使わない」と書く。Set-Content も BOM は付けないが、Windows PowerShell 5.1 の既定では日本語を Shift_JIS で書く（作者の PC では 93fa 967b）。作者の PC では、BOM 付きのファイルでも、Claude Code の .claude/settings.json は読まれ、python-dotenv は読めた（BOM を読み飛ばす物もある）。説明書（<a href="https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes">https://code.claude.com/docs/en/tools-reference#windows-encoding-and-exit-codes</a> 、2026-12-11 に確認）には &quot;Redirection with &gt; and &gt;&gt; writes UTF-8 files on PowerShell 5.1&quot; とあり、BOM が付くことは書いていない。</p>
+<pre><code>[IO.File]::WriteAllText((Join-Path $PWD &#x27;app.txt&#x27;), &quot;APP_MODE=prod`r`nAPP_PORT=8080`r`n&quot;)</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">PowerShell ツールで &#x27;APP_MODE=prod&#x27;, &#x27;APP_PORT=8080&#x27; &gt; app.txt と書くと、先頭が efbbbf の app.txt ができ、node --env-file=app.txt では APP_MODE が undefined、APP_PORT は 8080 だった。[IO.File]::WriteAllText と Set-Content で書いた物は BOM なしで、prod と 8080 が読めた。ツールの中の $PSDefaultParameterValues は Out-File:Encoding=utf8 で、これを外すと &#x27;abc&#x27; &gt; は fffe6100620063000d000a00、ascii にすると 6162630d0a になった。&#x27;{&quot;a&quot;: 1}&#x27; &gt; a.json は先頭が efbbbf で、Python の json.load は JSONDecodeError（Unexpected UTF-8 BOM）、Node の JSON.parse は SyntaxError になった。日本語の2文字は、&gt; と Out-File では efbbbf e697a5 e69cac（BOM 付きの UTF-8）、[IO.File]::WriteAllText では e697a5 e69cac（BOM なしの UTF-8）、Set-Content では 93fa 967b（Shift_JIS）。Write ツールで書かせた a.json は BOM なし（先頭が 7b）。node が読んだ変数の名前は APP_PORT と「BOM＋APP_MODE」。BOM 付きでも困らなかった物: Claude Code の .claude/settings.json（設定が無いと PowerShell ツールがあり、BOM 付きの deny でも消えた）、python-dotenv 1.2.4、git apply --check に渡した patch（2026-12-11、Claude Code 2.1.345、Windows PowerShell 5.1.26100、Windows 11、Node.js v24.22.1、Python 3.13.15、claude -p。PowerShell 7 は試していない）。同じ日に、npm の latest の 2.1.341 でも確かめ方を流し、&gt; で書いた app.txt の先頭は efbbbf だった。cmd で動かす .cmd は BOM で困る: 1行目が @echo off でも echo でも、1行目は「認識されていません」になり、2行目は動いて、終了コードは 0 だった（2026-12-13）</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code PowerShell リダイレクト BOM</li><li>Claude Code &gt; ファイル BOM</li><li>node --env-file 最初の変数 undefined BOM</li><li>Claude Code Out-File utf8 BOM</li><li>Unexpected UTF-8 BOM Claude Code json</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h29.html">Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る）</a> <span class="gone-tag">（作者の PC では 2.1.346 で再現せず）</span></li><li><a href="h28.html">Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える</a></li><li><a href="h27.html">Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない）</a></li><li><a href="h24.html">Claude Code の Grep は、作業フォルダの下を探すとき、glob の */ が「見つからない」になる</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

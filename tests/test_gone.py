@@ -55,8 +55,8 @@ def test_gone_marks_in_generated_site(tmp_path, monkeypatch):
     assert [trap_id for trap_id, trap in build.TRAPS_BY_ID.items() if "but" in trap.get("gone", {})] == ["h07"]
 
     assert 'class="gone"' not in (docs / "ja" / "h13.html").read_text(encoding="utf-8")
-    assert (docs / "ja" / "index.html").read_text(encoding="utf-8").count('class="gone-tag"') == 6
-    assert (tmp_path / "checks" / "gone.txt").read_bytes() == b"h07\nh09\nh10\nh11\nh14\nh21\n"
+    assert (docs / "ja" / "index.html").read_text(encoding="utf-8").count('class="gone-tag"') == 7
+    assert (tmp_path / "checks" / "gone.txt").read_bytes() == b"h07\nh09\nh10\nh11\nh14\nh21\nh29\n"
     # h21 (2026-12-08): one version checked, so the notice names it alone
     h21_en = re.search(r'<p class="gone">([^<]+)</p>', (docs / "en" / "h21.html").read_text(encoding="utf-8"))[1]
     assert "through Claude Code 2.1.337 and did not reproduce in 2.1.339 (checked on 2026-12-08)." in h21_en
