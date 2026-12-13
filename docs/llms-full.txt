@@ -137,7 +137,8 @@ if ($e -ne 0 -and $err -match 'UnicodeEncodeError') { 'REPRODUCED' } else { 'NOT
 }
 
 Fix
-Set PYTHONIOENCODING=utf-8 on the sending side. In the app itself, call sys.stdout.reconfigure(encoding='utf-8') when stdout is not a terminal.
+Set PYTHONIOENCODING=utf-8 on the sending side. In the app itself, call sys.stdout.reconfigure(encoding='utf-8') when stdout is not a terminal. If Windows PowerShell 5.1 receives the output with >, set [Console]::OutputEncoding to UTF-8 as well: fixing only the sending side stops the crash but silently writes mojibake into the file (added 2026-12-14).
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $env:PYTHONIOENCODING = 'utf-8'
 
 t07

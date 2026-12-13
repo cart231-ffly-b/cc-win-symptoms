@@ -41,8 +41,9 @@ if ($e -ne 0 -and $err -match &#x27;UnicodeEncodeError&#x27;) { &#x27;REPRODUCED
 <h2>Why it happens</h2>
 <p>On Windows, Python writes Unicode directly to a console, but encodes with the ANSI code page (1252, 932 ...) when output goes to a file or pipe. Characters outside that code page crash it. Python 3.15 (released 2026-10-09) made UTF-8 the default (PEP 686), so this is not expected on 3.15 or later (the author tested 3.13.7, not 3.15; the check prints your Python version first).</p>
 <h2>Fix</h2>
-<p>Set PYTHONIOENCODING=utf-8 on the sending side. In the app itself, call sys.stdout.reconfigure(encoding=&#x27;utf-8&#x27;) when stdout is not a terminal.</p>
-<pre><code>$env:PYTHONIOENCODING = &#x27;utf-8&#x27;</code></pre>
+<p>Set PYTHONIOENCODING=utf-8 on the sending side. In the app itself, call sys.stdout.reconfigure(encoding=&#x27;utf-8&#x27;) when stdout is not a terminal. If Windows PowerShell 5.1 receives the output with &gt;, set [Console]::OutputEncoding to UTF-8 as well: fixing only the sending side stops the crash but silently writes mojibake into the file (added 2026-12-14).</p>
+<pre><code>[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$env:PYTHONIOENCODING = &#x27;utf-8&#x27;</code></pre>
 <div class="next-steps">
 <p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
 <p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
