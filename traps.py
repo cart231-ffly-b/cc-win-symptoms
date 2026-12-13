@@ -1371,6 +1371,54 @@ else { 'CANNOT CHECK (unexpected result with matcher Bash: check your settings)'
 })
 
 TRAPS.append({
+    "id": "h27",
+    "claude": True,
+    "check": HEAD + r"""$v = ((& claude --version 2>$null) | Out-String).Trim() -replace '^([0-9]+\.[0-9]+\.[0-9]+).*$', '$1'
+if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { 'CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)' } else {
+$keep = $env:CLAUDE_CODE_USE_POWERSHELL_TOOL; $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $null
+$rules = [ordered]@{ 'deny' = '{"permissions":{"deny":["Bash(git push *)"]}}'; 'deny-ask' = '{"permissions":{"deny":["Bash(git push *)"],"ask":["PowerShell(Remove-Item *)"]}}' }
+$bash = @{}; $ps = @{}; $ec = @{}
+foreach ($k in $rules.Keys) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText("$w\s.json", $rules[$k])
+  Push-Location $w
+  $out = 'Reply with the single word ok.' | claude -p --setting-sources 'project,local' --settings s.json --output-format stream-json --verbose | Out-String
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  $m = [regex]::Match($out, '"subtype":"init".*?"tools":\[([^\]]*)\]')
+  $bash[$k] = if ($m.Success) { $m.Groups[1].Value -match '"Bash"' } else { $null }
+  $ps[$k] = if ($m.Success) { $m.Groups[1].Value -match '"PowerShell"' } else { $null }
+}
+$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $keep
+"Claude Code $v, tools at start: deny Bash(git push *) -> Bash=$($bash['deny']) PowerShell=$($ps['deny']); same + ask PowerShell(Remove-Item *) -> Bash=$($bash['deny-ask']) PowerShell=$($ps['deny-ask']); claude -p exit codes $($ec['deny']), $($ec['deny-ask'])"
+if ($ec['deny'] -ne 0 -or $ec['deny-ask'] -ne 0) { 'CANNOT CHECK (claude -p failed: check your login and network)' }
+elseif ($null -eq $ps['deny'] -or $null -eq $ps['deny-ask']) { 'CANNOT CHECK (no tool list in the claude -p output: run the check again)' }
+elseif (-not $bash['deny']) { 'CANNOT CHECK (no Bash tool: this check needs Git for Windows)' }
+elseif (-not $ps['deny-ask']) { 'CANNOT CHECK (the PowerShell tool is off even with a PowerShell rule: check CLAUDE_CODE_USE_POWERSHELL_TOOL in your managed settings)' }
+elseif (-not $ps['deny']) { 'REPRODUCED' }
+else { 'NOT REPRODUCED' }
+}""",
+    "ja": {
+        "title": "Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない）",
+        "search": ["Claude Code deny Bash PowerShell", "Claude Code PowerShell ツール 消えた", "Claude Code permissions deny PowerShell 効かない", "Claude Code git push deny PowerShell 素通り", "CLAUDE_CODE_USE_POWERSHELL_TOOL deny"],
+        "symptom": "Windows の Claude Code の設定に \"deny\": [\"Bash(git push *)\"] のような Bash の deny ルールを書くと、PowerShell ツールが道具の一覧から消える。警告は出ない。同じ設定に PowerShell の名前が入ったルールを1つでも足すと（allow・ask・deny のどれでも、--allowedTools でも）PowerShell ツールは戻る。戻ったとき、Bash の deny は PowerShell ツールの命令を拒否しない。PowerShell の命令を許していれば（allow や --allowedTools）、Bash ツールでは拒否される命令が、PowerShell ツールでは通る。",
+        "why": "公式の説明書によると、Git Bash がある Windows では、Bash を deny すると（git push のように範囲を絞ったルールでも）、そのセッションでは PowerShell ツールを切る。Bash のルールは PowerShell ツールを縛らないので、残しておくと deny した命令を PowerShell で動かせてしまう、という理由。PowerShell ツールを残す道として、説明書は CLAUDE_CODE_USE_POWERSHELL_TOOL=1 と、範囲を絞った PowerShell のルール（例: PowerShell(git push *) の deny）を挙げている。作者の PC では、範囲を絞らない allow の PowerShell と、--allowedTools の PowerShell でも PowerShell ツールが残った。チームで配る設定に、Bash だけの deny と、PowerShell の行（たとえば消す命令の ask）が並んでいると、この形になる。",
+        "fix": "Bash の deny に書いた命令は、同じ形を PowerShell にも書く（PowerShell のルールは Bash と同じ形で書ける）。rm のように PowerShell で名前が違う命令は、PowerShell(Remove-Item *) のように PowerShell の名前で書く。PowerShell ツールを使わないと決めたなら、CLAUDE_CODE_USE_POWERSHELL_TOOL を 0 にする（作者の PC では、0 なら PowerShell のルールがあっても消えたままだった）。説明書（https://code.claude.com/docs/en/tools-reference#bash-deny-rules-also-turn-off-the-powershell-tool 、2026-12-11 に確認）には \"Without one of these, a scoped Bash deny rule leaves the Bash tool available, and Claude Code turns PowerShell off without a warning.\" とある。",
+        "fixcode": "\"permissions\": {\n  \"deny\": [\"Bash(git push *)\", \"PowerShell(git push *)\"]\n}",
+        "result": "起動直後の道具の一覧（claude -p の stream-json の init）は、ルールが無いと Bash と PowerShell の両方、deny に Bash(git status *) だけだと Bash だけになった。そこに PowerShell の名前が入ったルールを1つ足すと、PowerShell が戻った（allow の PowerShell、allow の PowerShell(git status *)、ask の PowerShell(Remove-Item *)、deny の PowerShell(Remove-Item *)、--allowedTools \"Bash,PowerShell\" のどれでも）。--allowedTools \"Bash\" では消えたまま。CLAUDE_CODE_USE_POWERSHELL_TOOL=1 で戻り、0 だと ask の PowerShell(Remove-Item *) があっても消えた。--allowedTools \"Bash,PowerShell\" を付けて git status --short を Bash と PowerShell で1回ずつ頼むと、deny が Bash(git status *) の3通り（ほかに何も無い・deny に PowerShell(Remove-Item *) も・CLAUDE_CODE_USE_POWERSHELL_TOOL=1）では、3回とも Bash は拒否され、PowerShell では通った。deny に PowerShell(git status *) も書くと、両方とも拒否された（2026-12-11、Claude Code 2.1.345、Windows 11、Git for Windows あり、claude -p、--setting-sources project,local でユーザーの設定は読まない）。同じ日に、npm の latest の 2.1.341 でも確かめ方を流し、deny に Bash(git push *) だけのときは PowerShell ツールが無く、ask に PowerShell(Remove-Item *) を足すと戻った",
+    },
+    "en": {
+        "title": "On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)",
+        "search": ["claude code deny bash powershell tool", "claude code powershell tool missing windows", "claude code permissions deny powershell bypass", "claude code git push deny powershell", "CLAUDE_CODE_USE_POWERSHELL_TOOL deny rule"],
+        "symptom": "Put a Bash deny rule such as \"deny\": [\"Bash(git push *)\"] in Claude Code's settings on Windows and the PowerShell tool disappears from the tool list, with no warning. Add any rule that names PowerShell to the same settings (allow, ask or deny, or --allowedTools) and the PowerShell tool comes back. Then the Bash deny rule does not deny PowerShell tool commands: where PowerShell commands are allowed (an allow rule or --allowedTools), a command the Bash tool is denied runs through the PowerShell tool.",
+        "why": "Per the official docs, on Windows with Git Bash installed, denying Bash (even with a scoped rule such as git push) turns the PowerShell tool off for the session, because a Bash rule does not restrict the PowerShell tool and Claude could otherwise run there what the rule denies. The docs name two ways to keep PowerShell on: CLAUDE_CODE_USE_POWERSHELL_TOOL=1, and a scoped PowerShell rule (for example a PowerShell(git push *) deny rule). On the author's PC, an unscoped PowerShell allow rule and PowerShell in --allowedTools also kept it on. A team settings file with Bash-only deny rules next to a PowerShell line (an ask rule for deletes, say) ends up exactly like this.",
+        "fix": "For every command in a Bash deny rule, write the same rule for PowerShell (PowerShell rules use the same shape as Bash rules). Where PowerShell names the command differently, write the PowerShell name, such as PowerShell(Remove-Item *) for rm. If you decided not to use the PowerShell tool, set CLAUDE_CODE_USE_POWERSHELL_TOOL to 0 (on the author's PC, with 0 the tool stayed off even with a PowerShell rule). The docs (https://code.claude.com/docs/en/tools-reference#bash-deny-rules-also-turn-off-the-powershell-tool , checked 2026-12-11) say: \"Without one of these, a scoped Bash deny rule leaves the Bash tool available, and Claude Code turns PowerShell off without a warning.\"",
+        "fixcode": "\"permissions\": {\n  \"deny\": [\"Bash(git push *)\", \"PowerShell(git push *)\"]\n}",
+        "result": "the tool list at start (the init event of claude -p stream-json) had Bash and PowerShell with no rules, and only Bash with a Bash(git status *) deny rule alone. Adding any rule that names PowerShell brought PowerShell back (an unscoped PowerShell allow rule, a PowerShell(git status *) allow rule, a PowerShell(Remove-Item *) ask rule, a PowerShell(Remove-Item *) deny rule, or --allowedTools \"Bash,PowerShell\"); --allowedTools \"Bash\" kept it off. CLAUDE_CODE_USE_POWERSHELL_TOOL=1 brought it back, and 0 kept it off even with the PowerShell(Remove-Item *) ask rule. With --allowedTools \"Bash,PowerShell\", asked to run git status --short once with each tool under a Bash(git status *) deny rule in three setups (nothing else, plus a PowerShell(Remove-Item *) deny rule, plus CLAUDE_CODE_USE_POWERSHELL_TOOL=1), the Bash call was denied and the PowerShell call ran all three times. With PowerShell(git status *) also in deny, both were denied (2026-12-11, Claude Code 2.1.345, Windows 11 with Git for Windows, claude -p, --setting-sources project,local so user settings were not read). The same day the check gave the same result on 2.1.341, the npm latest: with only Bash(git push *) in deny the PowerShell tool was missing, and adding PowerShell(Remove-Item *) to ask brought it back",
+    },
+})
+
+TRAPS.append({
     "id": "c01",
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\hex.py", 'import sys; print(sys.stdin.buffer.read().strip().hex())')
 $s = 'Zo' + [char]0xE9 + ' ' + [char]0x65E5 + [char]0x672C

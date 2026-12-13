@@ -1,6 +1,6 @@
 # When Claude Code breaks silently on Windows
 
-> Checks which of 42 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
+> Checks which of 43 silent Windows failure modes for Claude Code and Codex CLI reproduce on this PC.
 
 `irm https://cart231-ffly-b.github.io/cc-win-symptoms/doctor.ps1 | iex`
 
@@ -35,6 +35,7 @@
 - [Claude Code's PowerShell tool reports success as failure because of an earlier command's exit code](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h20.html)
 - [Claude Code's Edit and Write silently strip trailing whitespace outside .md files (tabs-to-spaces just deletes the tabs)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h22.html)
 - [Claude Code's Grep returns No files found for a */ glob when searching below the working folder](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h24.html)
+- [On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)](https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html)
 
 ## PowerShell, Python, cmd
 

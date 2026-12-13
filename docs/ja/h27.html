@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない） | Windows で Claude Code が黙って壊れるとき</title>
+<meta name="description" content="Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の。確認コードと直し方を掲載。">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h27.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h27.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない） | Windows で Claude Code が黙って壊れるとき">
+<meta property="og:description" content="Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の。確認コードと直し方を掲載。">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h27.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない）", "description": "Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の。確認コードと直し方を掲載。", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h27.html", "inLanguage": "ja", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}, "mentions": {"@type": "Book", "url": "https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "一覧へ", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/index.html"}, {"@type": "ListItem", "position": 2, "name": "Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない）", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h27.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">一覧へ</a><a href="../en/h27.html" hreflang="en">English</a></header>
+<main>
+<p class="id">H27</p>
+<h1>Windows の Claude Code で、Bash の deny ルールが PowerShell ツールを黙って消す（PowerShell のルールを1つ足すと戻り、Bash の deny はそこでは効かない）</h1>
+<p class="lead">Claude Code deny Bash PowerShell · Claude Code PowerShell ツール 消えた</p>
+<h2>症状</h2>
+<p>Windows の Claude Code の設定に &quot;deny&quot;: [&quot;Bash(git push *)&quot;] のような Bash の deny ルールを書くと、PowerShell ツールが道具の一覧から消える。警告は出ない。同じ設定に PowerShell の名前が入ったルールを1つでも足すと（allow・ask・deny のどれでも、--allowedTools でも）PowerShell ツールは戻る。戻ったとき、Bash の deny は PowerShell ツールの命令を拒否しない。PowerShell の命令を許していれば（allow や --allowedTools）、Bash ツールでは拒否される命令が、PowerShell ツールでは通る。</p>
+<h2>30秒で確かめる</h2>
+<p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。 claude を呼ぶので、1分ほどかかります。</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$keep = $env:CLAUDE_CODE_USE_POWERSHELL_TOOL; $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $null
+$rules = [ordered]@{ &#x27;deny&#x27; = &#x27;{&quot;permissions&quot;:{&quot;deny&quot;:[&quot;Bash(git push *)&quot;]}}&#x27;; &#x27;deny-ask&#x27; = &#x27;{&quot;permissions&quot;:{&quot;deny&quot;:[&quot;Bash(git push *)&quot;],&quot;ask&quot;:[&quot;PowerShell(Remove-Item *)&quot;]}}&#x27; }
+$bash = @{}; $ps = @{}; $ec = @{}
+foreach ($k in $rules.Keys) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText(&quot;$w\s.json&quot;, $rules[$k])
+  Push-Location $w
+  $out = &#x27;Reply with the single word ok.&#x27; | claude -p --setting-sources &#x27;project,local&#x27; --settings s.json --output-format stream-json --verbose | Out-String
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  $m = [regex]::Match($out, &#x27;&quot;subtype&quot;:&quot;init&quot;.*?&quot;tools&quot;:\[([^\]]*)\]&#x27;)
+  $bash[$k] = if ($m.Success) { $m.Groups[1].Value -match &#x27;&quot;Bash&quot;&#x27; } else { $null }
+  $ps[$k] = if ($m.Success) { $m.Groups[1].Value -match &#x27;&quot;PowerShell&quot;&#x27; } else { $null }
+}
+$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $keep
+&quot;Claude Code $v, tools at start: deny Bash(git push *) -&gt; Bash=$($bash[&#x27;deny&#x27;]) PowerShell=$($ps[&#x27;deny&#x27;]); same + ask PowerShell(Remove-Item *) -&gt; Bash=$($bash[&#x27;deny-ask&#x27;]) PowerShell=$($ps[&#x27;deny-ask&#x27;]); claude -p exit codes $($ec[&#x27;deny&#x27;]), $($ec[&#x27;deny-ask&#x27;])&quot;
+if ($ec[&#x27;deny&#x27;] -ne 0 -or $ec[&#x27;deny-ask&#x27;] -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ($null -eq $ps[&#x27;deny&#x27;] -or $null -eq $ps[&#x27;deny-ask&#x27;]) { &#x27;CANNOT CHECK (no tool list in the claude -p output: run the check again)&#x27; }
+elseif (-not $bash[&#x27;deny&#x27;]) { &#x27;CANNOT CHECK (no Bash tool: this check needs Git for Windows)&#x27; }
+elseif (-not $ps[&#x27;deny-ask&#x27;]) { &#x27;CANNOT CHECK (the PowerShell tool is off even with a PowerShell rule: check CLAUDE_CODE_USE_POWERSHELL_TOOL in your managed settings)&#x27; }
+elseif (-not $ps[&#x27;deny&#x27;]) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>なぜ起きるか</h2>
+<p>公式の説明書によると、Git Bash がある Windows では、Bash を deny すると（git push のように範囲を絞ったルールでも）、そのセッションでは PowerShell ツールを切る。Bash のルールは PowerShell ツールを縛らないので、残しておくと deny した命令を PowerShell で動かせてしまう、という理由。PowerShell ツールを残す道として、説明書は CLAUDE_CODE_USE_POWERSHELL_TOOL=1 と、範囲を絞った PowerShell のルール（例: PowerShell(git push *) の deny）を挙げている。作者の PC では、範囲を絞らない allow の PowerShell と、--allowedTools の PowerShell でも PowerShell ツールが残った。チームで配る設定に、Bash だけの deny と、PowerShell の行（たとえば消す命令の ask）が並んでいると、この形になる。</p>
+<h2>直し方</h2>
+<p>Bash の deny に書いた命令は、同じ形を PowerShell にも書く（PowerShell のルールは Bash と同じ形で書ける）。rm のように PowerShell で名前が違う命令は、PowerShell(Remove-Item *) のように PowerShell の名前で書く。PowerShell ツールを使わないと決めたなら、CLAUDE_CODE_USE_POWERSHELL_TOOL を 0 にする（作者の PC では、0 なら PowerShell のルールがあっても消えたままだった）。説明書（<a href="https://code.claude.com/docs/en/tools-reference#bash-deny-rules-also-turn-off-the-powershell-tool">https://code.claude.com/docs/en/tools-reference#bash-deny-rules-also-turn-off-the-powershell-tool</a> 、2026-12-11 に確認）には &quot;Without one of these, a scoped Bash deny rule leaves the Bash tool available, and Claude Code turns PowerShell off without a warning.&quot; とある。</p>
+<pre><code>&quot;permissions&quot;: {
+  &quot;deny&quot;: [&quot;Bash(git push *)&quot;, &quot;PowerShell(git push *)&quot;]
+}</code></pre>
+<div class="next-steps">
+<p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
+<p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
+<p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
+</div>
+<h2>作者の PC での結果</h2>
+<p class="result">起動直後の道具の一覧（claude -p の stream-json の init）は、ルールが無いと Bash と PowerShell の両方、deny に Bash(git status *) だけだと Bash だけになった。そこに PowerShell の名前が入ったルールを1つ足すと、PowerShell が戻った（allow の PowerShell、allow の PowerShell(git status *)、ask の PowerShell(Remove-Item *)、deny の PowerShell(Remove-Item *)、--allowedTools &quot;Bash,PowerShell&quot; のどれでも）。--allowedTools &quot;Bash&quot; では消えたまま。CLAUDE_CODE_USE_POWERSHELL_TOOL=1 で戻り、0 だと ask の PowerShell(Remove-Item *) があっても消えた。--allowedTools &quot;Bash,PowerShell&quot; を付けて git status --short を Bash と PowerShell で1回ずつ頼むと、deny が Bash(git status *) の3通り（ほかに何も無い・deny に PowerShell(Remove-Item *) も・CLAUDE_CODE_USE_POWERSHELL_TOOL=1）では、3回とも Bash は拒否され、PowerShell では通った。deny に PowerShell(git status *) も書くと、両方とも拒否された（2026-12-11、Claude Code 2.1.345、Windows 11、Git for Windows あり、claude -p、--setting-sources project,local でユーザーの設定は読まない）。同じ日に、npm の latest の 2.1.341 でも確かめ方を流し、deny に Bash(git push *) だけのときは PowerShell ツールが無く、ask に PowerShell(Remove-Item *) を足すと戻った</p>
+<p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
+<h2>こんな言葉で探した人へ</h2>
+<ul class="tags"><li>Claude Code deny Bash PowerShell</li><li>Claude Code PowerShell ツール 消えた</li><li>Claude Code permissions deny PowerShell 効かない</li><li>Claude Code git push deny PowerShell 素通り</li><li>CLAUDE_CODE_USE_POWERSHELL_TOOL deny</li></ul>
+<h2>関連</h2>
+<ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<h2>ほかの症状</h2>
+<ul><li><a href="h24.html">Claude Code の Grep は、作業フォルダの下を探すとき、glob の */ が「見つからない」になる</a></li><li><a href="h22.html">Claude Code の Edit・Write は、.md 以外のファイルで行末の空白を黙って消す（タブを空白に置き換えると、消えるだけ）</a></li><li><a href="h20.html">Claude Code の PowerShell ツールは、途中のコマンドの終了コードで、成功を「失敗」と返す</a></li><li><a href="h18.html">Windows の Claude Code は、パスのドライブ文字が小文字（c:\）だと、下のフォルダの CLAUDE.md を読まない</a></li></ul>
+<p><a href="index.html">一覧へ</a></p>
+</main>
+<footer><p>作者 <a href="https://zenn.dev/kamijo_aoto">上条碧斗（Kamijo Aoto）</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub（cc-win-traps）</a> · <a href="../scoreboard/ja.html">週次結果</a> · <a href="https://cart231-ffly-b.github.io/slide-kata/">作者の別サイト「スライドの型の棚」</a></p>
+<p>内容は作者の PC で確かめた範囲です。文章の下書きと確かめる実行は、AI（Claude Code）の手を借りています。</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='コピー';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='コピーしました';setTimeout(function(){b.textContent='コピー'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there) | When Claude Code breaks silently on Windows</title>
+<meta name="description" content="On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool. Includes a check and a fix.">
+<link rel="canonical" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html">
+<link rel="alternate" hreflang="ja" href="https://cart231-ffly-b.github.io/cc-win-symptoms/ja/h27.html">
+<link rel="alternate" hreflang="en" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html">
+<link rel="alternate" hreflang="x-default" href="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there) | When Claude Code breaks silently on Windows">
+<meta property="og:description" content="On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool. Includes a check and a fix.">
+<meta property="og:url" content="https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html">
+<meta property="og:image" content="https://cart231-ffly-b.github.io/cc-win-symptoms/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "TechArticle", "headline": "On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)", "description": "On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool. Includes a check and a fix.", "url": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html", "inLanguage": "en", "image": "https://cart231-ffly-b.github.io/cc-win-symptoms/og.png", "author": {"@type": "Person", "name": "Kamijo Aoto", "url": "https://zenn.dev/kamijo_aoto"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "All symptoms", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/index.html"}, {"@type": "ListItem", "position": 2, "name": "On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)", "item": "https://cart231-ffly-b.github.io/cc-win-symptoms/en/h27.html"}]}]}</script>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header><a href="index.html">All symptoms</a><a href="../ja/h27.html" hreflang="ja">日本語</a></header>
+<main>
+<p class="id">H27</p>
+<h1>On Windows, a Claude Code Bash deny rule silently removes the PowerShell tool (one PowerShell rule brings it back, and the Bash deny does not apply there)</h1>
+<p class="lead">claude code deny bash powershell tool · claude code powershell tool missing windows</p>
+<h2>Symptom</h2>
+<p>Put a Bash deny rule such as &quot;deny&quot;: [&quot;Bash(git push *)&quot;] in Claude Code&#x27;s settings on Windows and the PowerShell tool disappears from the tool list, with no warning. Add any rule that names PowerShell to the same settings (allow, ask or deny, or --allowedTools) and the PowerShell tool comes back. Then the Bash deny rule does not deny PowerShell tool commands: where PowerShell commands are allowed (an allow rule or --allowedTools), a command the Bash tool is denied runs through the PowerShell tool.</p>
+<h2>Check it in 30 seconds</h2>
+<p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine. It calls claude, so it takes about a minute.</p>
+<pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
+$v = ((&amp; claude --version 2&gt;$null) | Out-String).Trim() -replace &#x27;^([0-9]+\.[0-9]+\.[0-9]+).*$&#x27;, &#x27;$1&#x27;
+if ($v -notmatch &#x27;^[0-9]+\.[0-9]+\.[0-9]+$&#x27;) { &#x27;CANNOT CHECK (claude --version did not answer: check that Claude Code is installed)&#x27; } else {
+$keep = $env:CLAUDE_CODE_USE_POWERSHELL_TOOL; $env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $null
+$rules = [ordered]@{ &#x27;deny&#x27; = &#x27;{&quot;permissions&quot;:{&quot;deny&quot;:[&quot;Bash(git push *)&quot;]}}&#x27;; &#x27;deny-ask&#x27; = &#x27;{&quot;permissions&quot;:{&quot;deny&quot;:[&quot;Bash(git push *)&quot;],&quot;ask&quot;:[&quot;PowerShell(Remove-Item *)&quot;]}}&#x27; }
+$bash = @{}; $ps = @{}; $ec = @{}
+foreach ($k in $rules.Keys) {
+  $w = Join-Path $d $k; New-Item -ItemType Directory $w -Force | Out-Null
+  [IO.File]::WriteAllText(&quot;$w\s.json&quot;, $rules[$k])
+  Push-Location $w
+  $out = &#x27;Reply with the single word ok.&#x27; | claude -p --setting-sources &#x27;project,local&#x27; --settings s.json --output-format stream-json --verbose | Out-String
+  $ec[$k] = $LASTEXITCODE
+  Pop-Location
+  $m = [regex]::Match($out, &#x27;&quot;subtype&quot;:&quot;init&quot;.*?&quot;tools&quot;:\[([^\]]*)\]&#x27;)
+  $bash[$k] = if ($m.Success) { $m.Groups[1].Value -match &#x27;&quot;Bash&quot;&#x27; } else { $null }
+  $ps[$k] = if ($m.Success) { $m.Groups[1].Value -match &#x27;&quot;PowerShell&quot;&#x27; } else { $null }
+}
+$env:CLAUDE_CODE_USE_POWERSHELL_TOOL = $keep
+&quot;Claude Code $v, tools at start: deny Bash(git push *) -&gt; Bash=$($bash[&#x27;deny&#x27;]) PowerShell=$($ps[&#x27;deny&#x27;]); same + ask PowerShell(Remove-Item *) -&gt; Bash=$($bash[&#x27;deny-ask&#x27;]) PowerShell=$($ps[&#x27;deny-ask&#x27;]); claude -p exit codes $($ec[&#x27;deny&#x27;]), $($ec[&#x27;deny-ask&#x27;])&quot;
+if ($ec[&#x27;deny&#x27;] -ne 0 -or $ec[&#x27;deny-ask&#x27;] -ne 0) { &#x27;CANNOT CHECK (claude -p failed: check your login and network)&#x27; }
+elseif ($null -eq $ps[&#x27;deny&#x27;] -or $null -eq $ps[&#x27;deny-ask&#x27;]) { &#x27;CANNOT CHECK (no tool list in the claude -p output: run the check again)&#x27; }
+elseif (-not $bash[&#x27;deny&#x27;]) { &#x27;CANNOT CHECK (no Bash tool: this check needs Git for Windows)&#x27; }
+elseif (-not $ps[&#x27;deny-ask&#x27;]) { &#x27;CANNOT CHECK (the PowerShell tool is off even with a PowerShell rule: check CLAUDE_CODE_USE_POWERSHELL_TOOL in your managed settings)&#x27; }
+elseif (-not $ps[&#x27;deny&#x27;]) { &#x27;REPRODUCED&#x27; }
+else { &#x27;NOT REPRODUCED&#x27; }
+}</code></pre>
+<h2>Why it happens</h2>
+<p>Per the official docs, on Windows with Git Bash installed, denying Bash (even with a scoped rule such as git push) turns the PowerShell tool off for the session, because a Bash rule does not restrict the PowerShell tool and Claude could otherwise run there what the rule denies. The docs name two ways to keep PowerShell on: CLAUDE_CODE_USE_POWERSHELL_TOOL=1, and a scoped PowerShell rule (for example a PowerShell(git push *) deny rule). On the author&#x27;s PC, an unscoped PowerShell allow rule and PowerShell in --allowedTools also kept it on. A team settings file with Bash-only deny rules next to a PowerShell line (an ask rule for deletes, say) ends up exactly like this.</p>
+<h2>Fix</h2>
+<p>For every command in a Bash deny rule, write the same rule for PowerShell (PowerShell rules use the same shape as Bash rules). Where PowerShell names the command differently, write the PowerShell name, such as PowerShell(Remove-Item *) for rm. If you decided not to use the PowerShell tool, set CLAUDE_CODE_USE_POWERSHELL_TOOL to 0 (on the author&#x27;s PC, with 0 the tool stayed off even with a PowerShell rule). The docs (<a href="https://code.claude.com/docs/en/tools-reference#bash-deny-rules-also-turn-off-the-powershell-tool">https://code.claude.com/docs/en/tools-reference#bash-deny-rules-also-turn-off-the-powershell-tool</a> , checked 2026-12-11) say: &quot;Without one of these, a scoped Bash deny rule leaves the Bash tool available, and Claude Code turns PowerShell off without a warning.&quot;</p>
+<pre><code>&quot;permissions&quot;: {
+  &quot;deny&quot;: [&quot;Bash(git push *)&quot;, &quot;PowerShell(git push *)&quot;]
+}</code></pre>
+<div class="next-steps">
+<p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
+<p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>
+<p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
+</div>
+<h2>On the author&#x27;s machine</h2>
+<p class="result">the tool list at start (the init event of claude -p stream-json) had Bash and PowerShell with no rules, and only Bash with a Bash(git status *) deny rule alone. Adding any rule that names PowerShell brought PowerShell back (an unscoped PowerShell allow rule, a PowerShell(git status *) allow rule, a PowerShell(Remove-Item *) ask rule, a PowerShell(Remove-Item *) deny rule, or --allowedTools &quot;Bash,PowerShell&quot;); --allowedTools &quot;Bash&quot; kept it off. CLAUDE_CODE_USE_POWERSHELL_TOOL=1 brought it back, and 0 kept it off even with the PowerShell(Remove-Item *) ask rule. With --allowedTools &quot;Bash,PowerShell&quot;, asked to run git status --short once with each tool under a Bash(git status *) deny rule in three setups (nothing else, plus a PowerShell(Remove-Item *) deny rule, plus CLAUDE_CODE_USE_POWERSHELL_TOOL=1), the Bash call was denied and the PowerShell call ran all three times. With PowerShell(git status *) also in deny, both were denied (2026-12-11, Claude Code 2.1.345, Windows 11 with Git for Windows, claude -p, --setting-sources project,local so user settings were not read). The same day the check gave the same result on 2.1.341, the npm latest: with only Bash(git push *) in deny the PowerShell tool was missing, and adding PowerShell(Remove-Item *) to ask brought it back</p>
+<p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
+<h2>If you searched for</h2>
+<ul class="tags"><li>claude code deny bash powershell tool</li><li>claude code powershell tool missing windows</li><li>claude code permissions deny powershell bypass</li><li>claude code git push deny powershell</li><li>CLAUDE_CODE_USE_POWERSHELL_TOOL deny rule</li></ul>
+<h2>Related</h2>
+<ul><li><a href="index.html#doctor">See the doctor.ps1 command</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">cc-win-traps: run all 14 checks at once (free, MIT)</a></li></ul>
+<div class="kit"><p>cc-win-kit bundles the parts that avoid these traps from the start: a write guard (with onFailure: block), an unattended runner, a doctor that scans your files and hook settings, CLAUDE.md templates and the full test suite.</p><p><a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p></div>
+<h2>Other symptoms</h2>
+<ul><li><a href="h24.html">Claude Code&#x27;s Grep returns No files found for a */ glob when searching below the working folder</a></li><li><a href="h22.html">Claude Code&#x27;s Edit and Write silently strip trailing whitespace outside .md files (tabs-to-spaces just deletes the tabs)</a></li><li><a href="h20.html">Claude Code&#x27;s PowerShell tool reports success as failure because of an earlier command&#x27;s exit code</a></li><li><a href="h18.html">On Windows, Claude Code skips a subfolder&#x27;s CLAUDE.md when the path&#x27;s drive letter is lowercase (c:\)</a></li></ul>
+<p><a href="index.html">All symptoms</a></p>
+</main>
+<footer><p>By <a href="https://zenn.dev/kamijo_aoto">Kamijo Aoto</a></p>
+<p><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">GitHub (cc-win-traps)</a> · <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a> · <a href="../scoreboard/index.html">Weekly results</a></p>
+<p>Covers what was verified on the author&#x27;s machine. Written with AI assistance: Claude Code drafted the text and ran the checks.</p></footer>
+<script>document.querySelectorAll('pre').forEach(function(p){var b=document.createElement('button');b.type='button';b.textContent='Copy';b.addEventListener('click',function(){var t=p.querySelector('code').innerText;function done(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1500)}if(navigator.clipboard){navigator.clipboard.writeText(t).then(done,function(){sel(p)})}else{sel(p)}});p.appendChild(b)});
+function sel(p){var r=document.createRange();r.selectNodeContents(p.querySelector('code'));var s=getSelection();s.removeAllRanges();s.addRange(r)}</script>
+</body>
+</html>
