@@ -524,6 +524,9 @@ def page(tr, lang):
         skipped = gone.get("unchecked", [])
         unchecked = t["gone_unchecked"].format(versions=e(", ".join(skipped))) if skipped else ""
         notice = t["gone"].format(until=e(gone["until"]), span=span, date=e(gone["date"]), unchecked=unchecked)
+        # "but" names a nearby case that still reproduces, so the notice is not read as "all fixed"
+        if "but" in gone:
+            notice += ("" if lang == "ja" else " ") + e(gone["but"][lang])
         out.append(f'<p class="gone">{notice}</p>\n')
     out.append(f'<p class="lead">{e(" · ".join(d["search"][:2]))}</p>\n')
     out.append(f'<h2>{e(t["symptom"])}</h2>\n<p>{e(d["symptom"])}</p>\n')

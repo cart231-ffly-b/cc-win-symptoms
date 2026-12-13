@@ -23,7 +23,7 @@
 <main>
 <p class="id">H07</p>
 <h1>Stopping a background Bash task in Claude Code with TaskStop leaves the processes started with &amp; or a pipe running</h1>
-<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.335 and did not reproduce in 2.1.336–2.1.339 (checked on 2026-12-08; 2.1.338 not checked).</p>
+<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.335 and did not reproduce in 2.1.336–2.1.339 (checked on 2026-12-08). That is for tasks started with the Bash tool. Watches started with the Monitor tool still left tail, grep and sleep running in 2.1.346 after TaskStop or after their own deadline (checked on 2026-12-12).</p>
 <p class="lead">claude code taskstop processes left running · claude code background bash not killed windows</p>
 <h2>Symptom</h2>
 <p>You had Claude Code run a Bash command in the background and stop it with TaskStop, and claude -p has exited, but sleep.exe, cat.exe or timeout.exe are still in Task Manager. With tail -f or a loop they never end, slow the PC down, and can collide with the next night&#x27;s run.</p>
@@ -44,7 +44,7 @@ if ($o -notmatch &#x27;STOPPED&#x27;) { &#x27;CANNOT CHECK (claude did not repor
 <h2>Why it happens</h2>
 <p>On Windows, when TaskStop stops a background Bash task, Claude Code stops the top bash but not the processes it started with &amp; or a pipe (official issue #109388). They stay running under Git&#x27;s usr/bin after claude -p exits.</p>
 <h2>Fix</h2>
-<p>Give background commands a timeout (timeout 20 sleep 301 removes itself when time is up). From time to time, list the processes under Git&#x27;s usr/bin with the command below and look for leftovers. For unattended night runs, detect processes left after a run and stop the next run.</p>
+<p>Give background commands a timeout (timeout 20 sleep 301 removes itself when time is up). From time to time, list the processes under Git&#x27;s usr/bin with the command below and look for leftovers. For unattended night runs, detect processes left after a run and stop the next run. When Monitor watches a log, have it pass --pid=$$ to tail (tail --pid=$$ -n +1 -f app.log | grep --line-buffered ERROR): tail then ends by itself once its bash is stopped.</p>
 <pre><code>Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like &#x27;*\Git\usr\bin\*&#x27; } | Select-Object ProcessId, CommandLine</code></pre>
 <div class="next-steps">
 <p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
@@ -52,7 +52,7 @@ if ($o -notmatch &#x27;STOPPED&#x27;) { &#x27;CANNOT CHECK (claude did not repor
 <p>Get the tools to prevent these traps. <a href="https://payhip.com/b/bRnDJ">cc-win-kit ($19 on Payhip)</a></p>
 </div>
 <h2>On the author&#x27;s machine</h2>
-<p class="result">with sleep 123 &amp; timeout 124 sleep 122 &amp; sleep 125 | cat run as a background Bash task in claude -p and stopped with TaskStop, all five (three sleep, timeout, cat) were still running 3 seconds after claude -p exited; with timeout 20 sleep 301, two were left after TaskStop and both were gone 20 seconds later (2026-11-24, Claude Code 2.1.330, Git for Windows)</p>
+<p class="result">with sleep 123 &amp; timeout 124 sleep 122 &amp; sleep 125 | cat run as a background Bash task in claude -p and stopped with TaskStop, all five (three sleep, timeout, cat) were still running 3 seconds after claude -p exited; with timeout 20 sleep 301, two were left after TaskStop and both were gone 20 seconds later (2026-11-24, Claude Code 2.1.330, Git for Windows). A tail -f | grep started with Monitor was still running 39 seconds after TaskStop; with --pid=$$ on tail, both were gone within 2 seconds after TaskStop and after an 8-second deadline (2026-12-12, Claude Code 2.1.346)</p>
 <p class="note">Author&#x27;s machine: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304, Japanese Windows (code page 932). Checked 2026-10-20 to 22.</p>
 <h2>If you searched for</h2>
 <ul class="tags"><li>claude code taskstop processes left running</li><li>claude code background bash not killed windows</li><li>claude -p exited but sleep still running</li><li>claude code orphan processes windows</li><li>run_in_background does not stop</li></ul>

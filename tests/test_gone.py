@@ -40,11 +40,19 @@ def test_gone_marks_in_generated_site(tmp_path, monkeypatch):
     assert "（作者の PC では 2.1.339 で再現せず）" in (docs / "ja" / "index.html").read_text(encoding="utf-8")
     assert "2.1.336" not in (docs / "ja" / "index.html").read_text(encoding="utf-8")
 
-    # 2026-12-08: the daily check ran 2.1.336, 2.1.337 and 2.1.339 but never 2.1.338, which the span would cover
-    assert "（2026-12-08 に確認。2.1.338 は確かめていません）。" in h07
-    assert "(checked on 2026-12-08; 2.1.338 not checked)." in h11_en
-    for page_id in ("h07", "h09", "h11", "h14"):
-        assert build.TRAPS_BY_ID[page_id]["gone"]["unchecked"] == ["2.1.338"], page_id
+    # 2.1.338 was never released (not on npm, not in the changelog, no GitHub release; looked up on 2026-12-12), and the
+    # daily check ran every other version in these spans, so no page has a version to name as not checked
+    assert "では再現しませんでした（2026-12-08 に確認）。" in h07
+    assert "in 2.1.334–2.1.339 (checked on 2026-12-08)." in h11_en
+    for path in docs.rglob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        assert "2.1.338" not in text and "は確かめていません）。" not in text and " not checked)." not in text, path
+
+    # h07 (2026-12-12): only the Bash half is gone; tasks started with Monitor still leave programs running in 2.1.346
+    h07_en = re.search(r'<p class="gone">([^<]+)</p>', (docs / "en" / "h07.html").read_text(encoding="utf-8"))[1]
+    assert h07.index("再現しませんでした") < h07.index("Monitor で始めた監視は 2.1.346 でも")
+    assert h07_en.index("did not reproduce in") < h07_en.index("started with the Monitor tool still left")
+    assert [trap_id for trap_id, trap in build.TRAPS_BY_ID.items() if "but" in trap.get("gone", {})] == ["h07"]
 
     assert 'class="gone"' not in (docs / "ja" / "h13.html").read_text(encoding="utf-8")
     assert (docs / "ja" / "index.html").read_text(encoding="utf-8").count('class="gone-tag"') == 6
@@ -55,6 +63,13 @@ def test_gone_marks_in_generated_site(tmp_path, monkeypatch):
     # h10 (2026-12-10): the daily check on 2.1.340 and 2.1.341 wrote 4 bytes instead of 3
     h10 = re.search(r'<p class="gone">([^<]+)</p>', (docs / "ja" / "h10.html").read_text(encoding="utf-8"))[1]
     assert "2.1.339 までは再現し、2.1.340〜2.1.341 では再現しませんでした（2026-12-10 に確認）。" in h10
+
+
+def test_a_version_in_the_span_that_was_not_run_is_named(monkeypatch):
+    trap = build.TRAPS_BY_ID["h11"]
+    monkeypatch.setitem(trap, "gone", {**trap["gone"], "unchecked": ["2.1.336", "2.1.337"]})
+    assert "（2026-12-08 に確認。2.1.336, 2.1.337 は確かめていません）。" in build.page(trap, "ja")
+    assert "(checked on 2026-12-08; 2.1.336, 2.1.337 not checked)." in build.page(trap, "en")
 
 
 def test_build_with_no_gone_traps(tmp_path, monkeypatch):

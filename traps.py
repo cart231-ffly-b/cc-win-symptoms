@@ -602,7 +602,9 @@ if ((-not $long) -and ($names -match [regex]::Escape($short))) """ + YES + r"""
 
 TRAPS.append({
     "id": "h07",
-    "gone": {"until": "2.1.335", "since": "2.1.336", "checked": "2.1.339", "date": "2026-12-08", "unchecked": ["2.1.338"]},
+    "gone": {"until": "2.1.335", "since": "2.1.336", "checked": "2.1.339", "date": "2026-12-08",
+             "but": {"ja": "ただし、これは Bash で始めた仕事の話です。Monitor で始めた監視は 2.1.346 でも、TaskStop や時間切れのあとに tail・grep・sleep が残りました（2026-12-12 に確認）。",
+                     "en": "That is for tasks started with the Bash tool. Watches started with the Monitor tool still left tail, grep and sleep running in 2.1.346 after TaskStop or after their own deadline (checked on 2026-12-12)."}},
     "claude": True,
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\p.txt", "Do exactly these steps and nothing else:`n1. Use the Bash tool with run_in_background set to true to run exactly this command: sleep 123 & timeout 124 sleep 122 & sleep 125 | cat`n2. Use the TaskStop tool to stop that background task.`n3. Reply STOPPED and the task id.")
 Push-Location $d
@@ -620,18 +622,18 @@ if ($o -notmatch 'STOPPED') { 'CANNOT CHECK (claude did not report STOPPED: chec
         "search": ["Claude Code TaskStop プロセス 残る", "Claude Code バックグラウンド 止まらない", "claude -p 終わったのに sleep 残る", "Claude Code Windows 孤児プロセス", "run_in_background 止まらない"],
         "symptom": "Claude Code に裏で動かさせた Bash を TaskStop で止め、claude -p も終わったのに、タスクマネージャーに sleep.exe や cat.exe、timeout.exe が残っている。tail -f や繰り返しだと残り続け、PC が重くなる。翌晩の実行とぶつかることもある。",
         "why": "Windows の Claude Code は、裏で動かした Bash を TaskStop で止めるとき、いちばん上の bash は止めるが、その中で & やパイプで動かしたプロセスまでは止めない（公式 issue #109388）。claude -p が終わっても、それらは Git の usr/bin の下のプロセスとして残る。",
-        "fix": "裏で動かすコマンドには timeout を付ける（timeout 20 sleep 301 のように、時間が来れば自分で消える）。ときどき下のコマンドで Git の usr/bin の下のプロセスを一覧にして、残りを探す。夜に無人で回すなら、終わったあとに残ったプロセスを見つけて次の回を止める仕組みを置く。",
+        "fix": "裏で動かすコマンドには timeout を付ける（timeout 20 sleep 301 のように、時間が来れば自分で消える）。ときどき下のコマンドで Git の usr/bin の下のプロセスを一覧にして、残りを探す。夜に無人で回すなら、終わったあとに残ったプロセスを見つけて次の回を止める仕組みを置く。Monitor にログを見張らせるときは、tail に --pid=$$ を付けさせる（tail --pid=$$ -n +1 -f app.log | grep --line-buffered ERROR の形）。bash が止まると tail も自分で終わる。",
         "fixcode": "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*\\Git\\usr\\bin\\*' } | Select-Object ProcessId, CommandLine",
-        "result": "claude -p で裏の Bash に sleep 123 & timeout 124 sleep 122 & sleep 125 | cat を動かして TaskStop で止めさせると、claude -p が終わった3秒後も sleep 3つ・timeout・cat の5つが残った。timeout 20 sleep 301 は TaskStop のあと2つ残り、20秒後に両方消えた（2026-11-24、Claude Code 2.1.330、Git for Windows）",
+        "result": "claude -p で裏の Bash に sleep 123 & timeout 124 sleep 122 & sleep 125 | cat を動かして TaskStop で止めさせると、claude -p が終わった3秒後も sleep 3つ・timeout・cat の5つが残った。timeout 20 sleep 301 は TaskStop のあと2つ残り、20秒後に両方消えた（2026-11-24、Claude Code 2.1.330、Git for Windows）。Monitor で動かした tail -f | grep は、TaskStop の39秒後も2つとも残っていた。tail に --pid=$$ を付けると、TaskStop でも8秒の期限切れでも2秒以内に両方消えた（2026-12-12、Claude Code 2.1.346）",
     },
     "en": {
         "title": "Stopping a background Bash task in Claude Code with TaskStop leaves the processes started with & or a pipe running",
         "search": ["claude code taskstop processes left running", "claude code background bash not killed windows", "claude -p exited but sleep still running", "claude code orphan processes windows", "run_in_background does not stop"],
         "symptom": "You had Claude Code run a Bash command in the background and stop it with TaskStop, and claude -p has exited, but sleep.exe, cat.exe or timeout.exe are still in Task Manager. With tail -f or a loop they never end, slow the PC down, and can collide with the next night's run.",
         "why": "On Windows, when TaskStop stops a background Bash task, Claude Code stops the top bash but not the processes it started with & or a pipe (official issue #109388). They stay running under Git's usr/bin after claude -p exits.",
-        "fix": "Give background commands a timeout (timeout 20 sleep 301 removes itself when time is up). From time to time, list the processes under Git's usr/bin with the command below and look for leftovers. For unattended night runs, detect processes left after a run and stop the next run.",
+        "fix": "Give background commands a timeout (timeout 20 sleep 301 removes itself when time is up). From time to time, list the processes under Git's usr/bin with the command below and look for leftovers. For unattended night runs, detect processes left after a run and stop the next run. When Monitor watches a log, have it pass --pid=$$ to tail (tail --pid=$$ -n +1 -f app.log | grep --line-buffered ERROR): tail then ends by itself once its bash is stopped.",
         "fixcode": "Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*\\Git\\usr\\bin\\*' } | Select-Object ProcessId, CommandLine",
-        "result": "with sleep 123 & timeout 124 sleep 122 & sleep 125 | cat run as a background Bash task in claude -p and stopped with TaskStop, all five (three sleep, timeout, cat) were still running 3 seconds after claude -p exited; with timeout 20 sleep 301, two were left after TaskStop and both were gone 20 seconds later (2026-11-24, Claude Code 2.1.330, Git for Windows)",
+        "result": "with sleep 123 & timeout 124 sleep 122 & sleep 125 | cat run as a background Bash task in claude -p and stopped with TaskStop, all five (three sleep, timeout, cat) were still running 3 seconds after claude -p exited; with timeout 20 sleep 301, two were left after TaskStop and both were gone 20 seconds later (2026-11-24, Claude Code 2.1.330, Git for Windows). A tail -f | grep started with Monitor was still running 39 seconds after TaskStop; with --pid=$$ on tail, both were gone within 2 seconds after TaskStop and after an 8-second deadline (2026-12-12, Claude Code 2.1.346)",
     },
 })
 
@@ -671,7 +673,7 @@ if ($wt -lt 2) { 'CANNOT CHECK (claude -w did not make a worktree: check that gi
 
 TRAPS.append({
     "id": "h09",
-    "gone": {"until": "2.1.334", "since": "2.1.335", "checked": "2.1.339", "date": "2026-12-08", "unchecked": ["2.1.338"]},
+    "gone": {"until": "2.1.334", "since": "2.1.335", "checked": "2.1.339", "date": "2026-12-08"},
     "claude": True,
     "check": HEAD + r"""[IO.File]::WriteAllText("$d\p1.txt", 'Run exactly this Bash command and nothing else, then stop: echo ''a$$(b'' > x.txt')
 [IO.File]::WriteAllText("$d\p2.txt", 'Run exactly this Bash command and nothing else, then stop: echo ''a$(b'' > y.txt')
@@ -773,7 +775,7 @@ if ((-not $r0) -or (-not $r1)) { 'CANNOT CHECK (the PowerShell tool did not run:
 
 TRAPS.append({
     "id": "h11",
-    "gone": {"until": "2.1.333", "since": "2.1.334", "checked": "2.1.339", "date": "2026-12-08", "unchecked": ["2.1.338"]},
+    "gone": {"until": "2.1.333", "since": "2.1.334", "checked": "2.1.339", "date": "2026-12-08"},
     "claude": True,
     "check": HEAD + r"""New-Item -ItemType Directory "$d\sub" -Force | Out-Null
 $u = $d -replace '\\', '/'
@@ -962,7 +964,7 @@ if (-not $cwd) { 'CANNOT CHECK (no init line from claude -p: check that claude -
 
 TRAPS.append({
     "id": "h14",
-    "gone": {"until": "2.1.333", "since": "2.1.334", "checked": "2.1.339", "date": "2026-12-08", "unchecked": ["2.1.338"]},
+    "gone": {"until": "2.1.333", "since": "2.1.334", "checked": "2.1.339", "date": "2026-12-08"},
     "claude": True,
     "check": HEAD + r"""$hook = @'
 import json, sys

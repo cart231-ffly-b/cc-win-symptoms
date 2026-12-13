@@ -23,7 +23,7 @@
 <main>
 <p class="id">H09</p>
 <h1>Claude Code の Bash ツールで、$$( を含むコマンドが「削除の安全確認」で止まる</h1>
-<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.334 までは再現し、2.1.335〜2.1.339 では再現しませんでした（2026-12-08 に確認。2.1.338 は確かめていません）。</p>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.334 までは再現し、2.1.335〜2.1.339 では再現しませんでした（2026-12-08 に確認）。</p>
 <p class="lead">Claude Code can&#x27;t rule out a dangerous removal · Claude Code Bash 止まる rm</p>
 <h2>症状</h2>
 <p>削除をしていないのに、Bash ツールの呼び出しが「危ない削除かもしれない」という確認で止まり、コマンドが動かない。コマンドの中に $$( という並び（ドル記号2つと丸括弧）がある。確認なしで動くモード（bypassPermissions）でも止まる。</p>

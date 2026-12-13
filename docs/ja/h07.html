@@ -23,7 +23,7 @@
 <main>
 <p class="id">H07</p>
 <h1>Claude Code で裏の Bash を TaskStop で止めても、&amp; やパイプで動かしたプロセスが残る</h1>
-<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.335 までは再現し、2.1.336〜2.1.339 では再現しませんでした（2026-12-08 に確認。2.1.338 は確かめていません）。</p>
+<p class="gone">作者の PC では、この確かめ方で Claude Code 2.1.335 までは再現し、2.1.336〜2.1.339 では再現しませんでした（2026-12-08 に確認）。ただし、これは Bash で始めた仕事の話です。Monitor で始めた監視は 2.1.346 でも、TaskStop や時間切れのあとに tail・grep・sleep が残りました（2026-12-12 に確認）。</p>
 <p class="lead">Claude Code TaskStop プロセス 残る · Claude Code バックグラウンド 止まらない</p>
 <h2>症状</h2>
 <p>Claude Code に裏で動かさせた Bash を TaskStop で止め、claude -p も終わったのに、タスクマネージャーに sleep.exe や cat.exe、timeout.exe が残っている。tail -f や繰り返しだと残り続け、PC が重くなる。翌晩の実行とぶつかることもある。</p>
@@ -44,7 +44,7 @@ if ($o -notmatch &#x27;STOPPED&#x27;) { &#x27;CANNOT CHECK (claude did not repor
 <h2>なぜ起きるか</h2>
 <p>Windows の Claude Code は、裏で動かした Bash を TaskStop で止めるとき、いちばん上の bash は止めるが、その中で &amp; やパイプで動かしたプロセスまでは止めない（公式 issue #109388）。claude -p が終わっても、それらは Git の usr/bin の下のプロセスとして残る。</p>
 <h2>直し方</h2>
-<p>裏で動かすコマンドには timeout を付ける（timeout 20 sleep 301 のように、時間が来れば自分で消える）。ときどき下のコマンドで Git の usr/bin の下のプロセスを一覧にして、残りを探す。夜に無人で回すなら、終わったあとに残ったプロセスを見つけて次の回を止める仕組みを置く。</p>
+<p>裏で動かすコマンドには timeout を付ける（timeout 20 sleep 301 のように、時間が来れば自分で消える）。ときどき下のコマンドで Git の usr/bin の下のプロセスを一覧にして、残りを探す。夜に無人で回すなら、終わったあとに残ったプロセスを見つけて次の回を止める仕組みを置く。Monitor にログを見張らせるときは、tail に --pid=$$ を付けさせる（tail --pid=$$ -n +1 -f app.log | grep --line-buffered ERROR の形）。bash が止まると tail も自分で終わる。</p>
 <pre><code>Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like &#x27;*\Git\usr\bin\*&#x27; } | Select-Object ProcessId, CommandLine</code></pre>
 <div class="next-steps">
 <p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
@@ -52,7 +52,7 @@ if ($o -notmatch &#x27;STOPPED&#x27;) { &#x27;CANNOT CHECK (claude did not repor
 <p>安全装置、無人実行、CLAUDE.md の型の実装と設計を本にまとめています。<a href="https://zenn.dev/kamijo_aoto/books/windows-claude-code-traps">0〜4章を無料で読む（Zenn、全章 1,200円）</a></p>
 </div>
 <h2>作者の PC での結果</h2>
-<p class="result">claude -p で裏の Bash に sleep 123 &amp; timeout 124 sleep 122 &amp; sleep 125 | cat を動かして TaskStop で止めさせると、claude -p が終わった3秒後も sleep 3つ・timeout・cat の5つが残った。timeout 20 sleep 301 は TaskStop のあと2つ残り、20秒後に両方消えた（2026-11-24、Claude Code 2.1.330、Git for Windows）</p>
+<p class="result">claude -p で裏の Bash に sleep 123 &amp; timeout 124 sleep 122 &amp; sleep 125 | cat を動かして TaskStop で止めさせると、claude -p が終わった3秒後も sleep 3つ・timeout・cat の5つが残った。timeout 20 sleep 301 は TaskStop のあと2つ残り、20秒後に両方消えた（2026-11-24、Claude Code 2.1.330、Git for Windows）。Monitor で動かした tail -f | grep は、TaskStop の39秒後も2つとも残っていた。tail に --pid=$$ を付けると、TaskStop でも8秒の期限切れでも2秒以内に両方消えた（2026-12-12、Claude Code 2.1.346）</p>
 <p class="note">作者の PC: Windows 11 / Windows PowerShell 5.1.26100 / Python 3.13.7 / Claude Code 2.1.304、日本語の Windows（コードページ 932）。2026-10-20〜22 に確認。</p>
 <h2>こんな言葉で探した人へ</h2>
 <ul class="tags"><li>Claude Code TaskStop プロセス 残る</li><li>Claude Code バックグラウンド 止まらない</li><li>claude -p 終わったのに sleep 残る</li><li>Claude Code Windows 孤児プロセス</li><li>run_in_background 止まらない</li></ul>

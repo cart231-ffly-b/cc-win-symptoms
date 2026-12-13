@@ -23,7 +23,7 @@
 <main>
 <p class="id">H11</p>
 <h1>On Windows, a cd into %TEMP% in Claude Code&#x27;s Bash tool is undone on the next call</h1>
-<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.333 and did not reproduce in 2.1.334–2.1.339 (checked on 2026-12-08; 2.1.338 not checked).</p>
+<p class="gone">On the author's PC, this check reproduced through Claude Code 2.1.333 and did not reproduce in 2.1.334–2.1.339 (checked on 2026-12-08).</p>
 <p class="lead">claude code Shell cwd was reset · claude code cd temp reset windows</p>
 <h2>Symptom</h2>
 <p>You cd&#x27;d into a folder under %TEMP% (AppData\Local\Temp) in the Bash tool, but the next call is back in the start folder and prints Shell cwd was reset to .... A cd into a sibling folder outside Temp (AppData\Local\Microsoft, for example) sticks.</p>

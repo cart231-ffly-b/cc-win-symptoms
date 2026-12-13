@@ -529,7 +529,7 @@ $left | ForEach-Object { '  ' + $_.ProcessId + ' ' + $_.CommandLine }
 if ($o -notmatch 'STOPPED') { 'CANNOT CHECK (claude did not report STOPPED: check that the Bash and TaskStop tools are available and allowed)' } elseif ($left.Count -gt 0) { 'REPRODUCED' } else { 'NOT REPRODUCED' }
 
 Fix
-Give background commands a timeout (timeout 20 sleep 301 removes itself when time is up). From time to time, list the processes under Git's usr/bin with the command below and look for leftovers. For unattended night runs, detect processes left after a run and stop the next run.
+Give background commands a timeout (timeout 20 sleep 301 removes itself when time is up). From time to time, list the processes under Git's usr/bin with the command below and look for leftovers. For unattended night runs, detect processes left after a run and stop the next run. When Monitor watches a log, have it pass --pid=$$ to tail (tail --pid=$$ -n +1 -f app.log | grep --line-buffered ERROR): tail then ends by itself once its bash is stopped.
 Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like '*\Git\usr\bin\*' } | Select-Object ProcessId, CommandLine
 
 h08
