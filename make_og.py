@@ -1,12 +1,11 @@
 """Draw the share card image (1200x630) that X, Slack and others show for links to the site.
     python make_og.py
 Writes assets/og.png. build.py copies it into docs/. Run again only when the wording changes.
+No symptom count on the card: the image is not rebuilt with the pages, so a number goes stale.
 """
 import pathlib
 
 from PIL import Image, ImageDraw, ImageFont
-
-from traps import TRAPS
 
 ROOT = pathlib.Path(__file__).resolve().parent
 OUT = ROOT / "assets" / "og.png"
@@ -32,7 +31,7 @@ def main():
     d.text((x, 250), "Just a wrong result.", font=f_big, fill=INK)
     d.line((x, 362, x + 140, 362), fill=ACC, width=6)
     f_sub = ImageFont.truetype(REG, 32)
-    d.text((x, 392), f"{len(TRAPS)} silent traps, each with a 30-second check and the fix", font=f_sub, fill=SUB)
+    d.text((x, 392), "Silent traps, each with a 30-second check and the fix", font=f_sub, fill=SUB)
     d.text((x, 444), "エラーなしで壊れる場所と、30秒の確かめ方・直し方", font=f_sub, fill=SUB)
     f_url = ImageFont.truetype(REG, 26)
     d.text((x, 548), "cart231-ffly-b.github.io/cc-win-symptoms", font=f_url, fill=ACC)
