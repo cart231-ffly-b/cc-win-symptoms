@@ -25,7 +25,7 @@
 <h1>A .cmd / .bat file runs its comment text as commands</h1>
 <p class="lead">batch file rem line executed · bat file LF line endings</p>
 <h2>Symptom</h2>
-<p>Parts of rem comments come back as &quot;is not recognized as an internal or external command&quot;, or lines are skipped. Changing the encoding does not fix it.</p>
+<p>Parts of rem comments come back as &quot;is not recognized as an internal or external command&quot;, or lines are skipped. While the line endings stay LF, changing only the encoding does not fix it.</p>
 <h2>Check it in 30 seconds</h2>
 <p class="note">Paste into Windows PowerShell 5.1. It only creates files under your %TEMP% folder. If the last line says REPRODUCED, it happens on your machine.</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
@@ -36,13 +36,21 @@ $extra = @($o -split &quot;`r?`n&quot; | Where-Object { $_.Trim() -ne &#x27;&#x2
 $o; &quot;console code page $([Console]::OutputEncoding.CodePage), exit=$e, unexpected lines=$($extra.Count)&quot;
 if ($e -ne 0 -or $o -notmatch &#x27;START&#x27; -or $extra.Count -gt 0) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></pre>
 <h2>Why it happens</h2>
-<p>The real cause is the line endings. cmd.exe can misread line boundaries in an LF-only batch file. On the author&#x27;s machine it broke under code page 932 (Japanese), not under 65001, 437 or 1252, so on English Windows this check may say NOT REPRODUCED.</p>
+<p>In this example the cause is the line endings: cmd.exe can misread line boundaries in an LF-only batch file. On the author&#x27;s machine it broke under code page 932 (Japanese), not under 65001, 437 or 1252, so on English Windows this check may say NOT REPRODUCED. A UTF-8 batch file with Japanese comments needs more than CRLF: of 60 such files saved as UTF-8 with CRLF, 54 still ran part of a comment under code page 932, while all 60 saved as Shift_JIS with CRLF ran cleanly.</p>
 <h2>Fix</h2>
-<p>Save .cmd / .bat files with CRLF line endings. In git, add *.cmd text eol=crlf to .gitattributes.</p>
-<pre><code>$enc = [Text.Encoding]::GetEncoding(28591)   # one byte per char: the file&#x27;s bytes stay as they are
-$t = [IO.File]::ReadAllText($path, $enc)
-$t = ($t -replace &quot;`r`n&quot;, &quot;`n&quot;) -replace &quot;`n&quot;, &quot;`r`n&quot;
-[IO.File]::WriteAllText($path, $t, $enc)</code></pre>
+<p>Save .cmd / .bat files with CRLF line endings, in the code page that runs them (Shift_JIS on Japanese Windows), or keep them ASCII-only. The code below is only for a PC whose chcp shows 932: back up the file first, set $path to its full path, and run it in Windows PowerShell 5.1. Do not use it on a file that switches to chcp 65001 itself. A UTF-8 file is rewritten as Shift_JIS with CRLF, a file that is already Shift_JIS only gets CRLF, and a UTF-16 file, or a UTF-8 file with characters Shift_JIS does not have, stops with an error and is not written. In git, add *.cmd text eol=crlf and *.bat text eol=crlf to .gitattributes (this changes line endings only).</p>
+<pre><code>&amp; {
+    $ErrorActionPreference = &#x27;Stop&#x27;
+    $b = [IO.File]::ReadAllBytes($path)
+    if ($b -contains 0) { throw &#x27;This file is UTF-16. Nothing was written.&#x27; }
+    $sjis = [Text.Encoding]::GetEncoding(932, (New-Object Text.EncoderExceptionFallback), (New-Object Text.DecoderExceptionFallback))
+    $raw = [Text.Encoding]::GetEncoding(28591)
+    try { $t = (New-Object Text.UTF8Encoding $false, $true).GetString($b).TrimStart([char]0xFEFF); $out = $sjis }
+    catch { $t = $raw.GetString($b); $out = $raw }
+    $t = ($t -replace &quot;`r`n&quot;, &quot;`n&quot;) -replace &quot;`n&quot;, &quot;`r`n&quot;
+    [IO.File]::WriteAllBytes($path, $out.GetBytes($t))
+}</code></pre>
+<p><strong>Correction (2026-12-13):</strong> until 2026-12-13 this page showed code that only changed the line endings to CRLF. That is not enough for a UTF-8 batch file with Japanese text: comment text can still run as commands. If you used the old code on such a file, fix it with the code above.</p>
 <div class="next-steps">
 <p>Check which other symptoms occur on this PC. <a href="index.html#doctor">See the doctor.ps1 command</a></p>
 <p>Guess whether a hook blocks the command, in 7 questions. <a href="../quiz/index.html?lang=en">Quiz: Will Claude Code block this? (7 questions, every answer tested on the author&#x27;s PC)</a></p>

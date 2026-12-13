@@ -25,7 +25,7 @@
 <h1>.cmd / .bat のコメントが、コマンドとして実行される</h1>
 <p class="lead">bat rem 実行される · bat 日本語 コメント エラー</p>
 <h2>症状</h2>
-<p>rem で書いた日本語のコメントの一部が「内部コマンドまたは外部コマンド…として認識されていません」になる。途中の行が飛ばされることもある。文字コードを直しても直らない。</p>
+<p>rem で書いた日本語のコメントの一部が「内部コマンドまたは外部コマンド…として認識されていません」になる。途中の行が飛ばされることもある。改行が LF のままだと、文字コードだけ直しても直らない。</p>
 <h2>30秒で確かめる</h2>
 <p class="note">PowerShell（Windows PowerShell 5.1）に貼って実行します。一時フォルダ（%TEMP% の下）にだけファイルを作ります。最後に REPRODUCED と出たら、あなたの PC で起きています。</p>
 <pre><code>$d = Join-Path $env:TEMP (&#x27;cc-trap-&#x27; + (Get-Date -Format &#x27;yyyyMMddHHmmss&#x27;)); New-Item -ItemType Directory $d -Force | Out-Null
@@ -36,13 +36,21 @@ $extra = @($o -split &quot;`r?`n&quot; | Where-Object { $_.Trim() -ne &#x27;&#x2
 $o; &quot;console code page $([Console]::OutputEncoding.CodePage), exit=$e, unexpected lines=$($extra.Count)&quot;
 if ($e -ne 0 -or $o -notmatch &#x27;START&#x27; -or $extra.Count -gt 0) { &#x27;REPRODUCED&#x27; } else { &#x27;NOT REPRODUCED&#x27; }</code></pre>
 <h2>なぜ起きるか</h2>
-<p>本当の原因は改行。LF だけの .cmd を、cmd.exe がコードページ 932 で読むと、行の区切りを誤ってコメントの途中からを1行として実行する。コードページを 65001（UTF-8）にした端末や Claude Code の Bash ツールの中では起きないので、そこで試すと気づけない。</p>
+<p>この例の原因は改行。LF だけの .cmd を、cmd.exe がコードページ 932 で読むと、行の区切りを誤ってコメントの途中からを1行として実行する。コードページを 65001（UTF-8）にした端末や Claude Code の Bash ツールの中では、この例は起きないので、そこで試すと気づけない。UTF-8 の .cmd は、改行を CRLF にするだけでは足りない（作者の PC で、日本語のコメントを6行入れた UTF-8＋CRLF の .cmd を60本作り 932 で動かすと、54本でコメントの一部が実行された。Shift_JIS＋CRLF は60本とも通った）。</p>
 <h2>直し方</h2>
-<p>.cmd / .bat は改行を CRLF にして保存する。git なら .gitattributes に *.cmd text eol=crlf。</p>
-<pre><code>$enc = [Text.Encoding]::GetEncoding(28591)   # 1文字=1バイトで読み書きし、中身のバイトを変えない
-$t = [IO.File]::ReadAllText($path, $enc)
-$t = ($t -replace &quot;`r`n&quot;, &quot;`n&quot;) -replace &quot;`n&quot;, &quot;`r`n&quot;
-[IO.File]::WriteAllText($path, $t, $enc)</code></pre>
+<p>.cmd / .bat は Shift_JIS（cp932）と CRLF で保存する（65001 でも動かすなら、半角の英数字と記号だけで書く）。すでにあるファイルは、先に控えを取り、コードページ 932 の PC（chcp と打つと 932 と出る PC）だけで、$path にフルパスを入れて下のコードを Windows PowerShell 5.1 で流す。中で chcp 65001 に切り替えるファイルには使わない。UTF-8 のファイルは Shift_JIS と CRLF に変わり、もともと Shift_JIS のファイルは改行だけが変わる。UTF-16 のファイルと、Shift_JIS に無い字（絵文字など）が入った UTF-8 のファイルでは、何も書かずにエラーで止まる。git なら .gitattributes に *.cmd text eol=crlf と *.bat text eol=crlf（変わるのは改行だけ）。</p>
+<pre><code>&amp; {
+    $ErrorActionPreference = &#x27;Stop&#x27;
+    $b = [IO.File]::ReadAllBytes($path)
+    if ($b -contains 0) { throw &#x27;This file is UTF-16. Nothing was written.&#x27; }
+    $sjis = [Text.Encoding]::GetEncoding(932, (New-Object Text.EncoderExceptionFallback), (New-Object Text.DecoderExceptionFallback))
+    $raw = [Text.Encoding]::GetEncoding(28591)
+    try { $t = (New-Object Text.UTF8Encoding $false, $true).GetString($b).TrimStart([char]0xFEFF); $out = $sjis }
+    catch { $t = $raw.GetString($b); $out = $raw }
+    $t = ($t -replace &quot;`r`n&quot;, &quot;`n&quot;) -replace &quot;`n&quot;, &quot;`r`n&quot;
+    [IO.File]::WriteAllBytes($path, $out.GetBytes($t))
+}</code></pre>
+<p><strong>訂正（2026-12-13）:</strong> 2026年12月13日まで、このページは改行を CRLF にするだけのコードを載せていました。日本語を含む UTF-8 の .cmd は、それだけではコメントがコマンドとして実行されたままになります。前のコードを使った方は、そのファイルが UTF-8 なら、上のコードで直してください。</p>
 <div class="next-steps">
 <p>この PC でほかの症状も起きるか調べる。<a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></p>
 <p>フックがその命令を止めるか、7問で当てて確かめる。<a href="../quiz/index.html?lang=ja">クイズ「Claude Code はこれを止める？」（7問。答えはどれも作者の PC で試した結果）</a></p>
