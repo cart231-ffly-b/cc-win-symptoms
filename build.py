@@ -136,11 +136,11 @@ PRIVACY = """<!DOCTYPE html>
 </ul>
 </body></html>
 """
-NOT_YET = "9999-12-31"  # note は 2026-11-01 時点で下書きのまま（URL は 404）。公開したら、その日付に変える
+NOT_YET = "9999-12-31"  # まだ下書きの記事（URL は 404）。公開したら、その日付に変える。free_t と kit は 2026-12-16 に公開（kit は 1,200円。12-19 に公開 API で確認）
 JA_NOTE = {
-    "free_t": (NOT_YET, ("エラーなしで壊れる14か所（無料の記事）", "https://note.com/sodateru_ai/n/na7d9ee2a36fa"), JA_REPO),
+    "free_t": ("2026-12-16", ("エラーなしで壊れる14か所（無料の記事）", "https://note.com/sodateru_ai/n/na7d9ee2a36fa"), JA_REPO),
     "free_h": (NOT_YET, ("安全フックは、遅れると黙って素通りする（無料の記事）", "https://note.com/sodateru_ai/n/n17e499f58486"), JA_REPO),
-    "kit": (NOT_YET, ("cc-win-kit（note、2,980円）", "https://note.com/sodateru_ai/n/ndad0eb6feaa6"), None),
+    "kit": ("2026-12-16", ("cc-win-kit（note、1,200円）", "https://note.com/sodateru_ai/n/ndad0eb6feaa6"), None),
 }
 # BUILD_DATE=2026-11-05 python build.py  shows what the site looks like on that day
 TODAY = os.environ.get("BUILD_DATE") or datetime.date.today().isoformat()
@@ -178,7 +178,7 @@ T = {
         "search": "こんな言葉で探した人へ",
         "more": "ほかの症状",
         "related": "関連",
-        "kit": "この穴を最初から踏まないようにした部品（書き込み先を絞る安全装置〈onFailure: block 付き〉、夜の無人実行、ファイルとフックの設定を調べる健康診断、CLAUDE.md の型、試験一式）は cc-win-kit にまとめています。",
+        "kit": "cc-win-kit は、作者が売っている有料のキットです（Windows 向け）。書き込み先を絞るフック（onFailure: block 付き）、無人で実行するためのスクリプト、ファイルとフックの設定を点検するスクリプト、CLAUDE.md のひな形、自動テスト一式が入っています。このページの症状への対策になるとは限りません。",
         "copy": "コピー",
         "copied": "コピーしました",
         "other": "English",

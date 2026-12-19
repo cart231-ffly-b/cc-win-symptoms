@@ -65,6 +65,7 @@ else { &#x27;NOT REPRODUCED&#x27; }
 <ul class="tags"><li>Claude Code PowerShell リダイレクト BOM</li><li>Claude Code &gt; ファイル BOM</li><li>node --env-file 最初の変数 undefined BOM</li><li>Claude Code Out-File utf8 BOM</li><li>Unexpected UTF-8 BOM Claude Code json</li></ul>
 <h2>関連</h2>
 <ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<div class="kit"><p>cc-win-kit は、作者が売っている有料のキットです（Windows 向け）。書き込み先を絞るフック（onFailure: block 付き）、無人で実行するためのスクリプト、ファイルとフックの設定を点検するスクリプト、CLAUDE.md のひな形、自動テスト一式が入っています。このページの症状への対策になるとは限りません。</p><p><a href="https://note.com/sodateru_ai/n/ndad0eb6feaa6">cc-win-kit（note、1,200円）</a></p></div>
 <h2>ほかの症状</h2>
 <ul><li><a href="h29.html">Windows の Claude Code の PowerShell ツールで、外の命令にパイプで渡した文字の先頭に BOM（EF BB BF）が付く（JSON が読めず、git のコミットの文に入る）</a> <span class="gone-tag">（作者の PC では 2.1.346 で再現せず）</span></li><li><a href="h31.html">Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる</a></li><li><a href="h28.html">Windows の Claude Code で、PowerShell(Remove-Item *) の deny は rm・del まで止めるが、Invoke-Expression・cmd /c del・[IO.File]::Delete ではファイルが消える</a></li><li><a href="h32.html">Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>

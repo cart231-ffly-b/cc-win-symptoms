@@ -79,6 +79,7 @@ try { $j = Get-Content .claude\settings.json -Raw -Encoding UTF8 -ErrorAction St
 <ul class="tags"><li>Claude Code settings.json 効かない claude -p</li><li>Claude Code deny 効かない Windows パス</li><li>Claude Code フック 動かない settings.json バックスラッシュ</li><li>Claude Code Invalid or malformed JSON</li><li>claude -p output-format json 設定 無視</li></ul>
 <h2>関連</h2>
 <ul><li><a href="index.html#doctor">doctor.ps1 の診断コマンドを表示</a></li><li><a href="https://github.com/cart231-ffly-b/claude-code-windows-traps">PowerShell・Python・cmd の再現スクリプト cc-win-traps（無料、MIT）</a></li></ul>
+<div class="kit"><p>cc-win-kit は、作者が売っている有料のキットです（Windows 向け）。書き込み先を絞るフック（onFailure: block 付き）、無人で実行するためのスクリプト、ファイルとフックの設定を点検するスクリプト、CLAUDE.md のひな形、自動テスト一式が入っています。このページの症状への対策になるとは限りません。</p><p><a href="https://note.com/sodateru_ai/n/ndad0eb6feaa6">cc-win-kit（note、1,200円）</a></p></div>
 <h2>ほかの症状</h2>
 <ul><li><a href="h32.html">Windows の Claude Code は、CLAUDE.md の @ で取り込むパスを \ 区切りで書くと、そのファイルを黙って読み込まない</a></li><li><a href="h34.html">claude -p に --json-schema を付けると、Stop フックの止め（終了コード 2）が効かず、そのまま success で終わる</a></li><li><a href="h31.html">Windows の Claude Code の PowerShell ツールで、UTF-8 の日本語ファイルを Get-Content と Set-Content で書き換えると、置き換えていない字まで黙って壊れる</a></li><li><a href="h30.html">Windows の Claude Code の PowerShell ツールで、&gt; や Out-File で書いたファイルが BOM 付きになる（node --env-file で最初の変数が黙って消え、JSON が読めない）</a></li></ul>
 <p><a href="index.html">一覧へ</a></p>
