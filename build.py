@@ -142,6 +142,14 @@ JA_NOTE = {
     "free_h": (NOT_YET, ("安全フックは、遅れると黙って素通りする（無料の記事）", "https://note.com/sodateru_ai/n/n17e499f58486"), JA_REPO),
     "kit": ("2026-12-16", ("cc-win-kit（note、1,200円）", "https://note.com/sodateru_ai/n/ndad0eb6feaa6"), None),
 }
+# 症状ページごとの有料の note（500円）への案内。対応表はここ1か所。公開されたと確かめた日付を入れるまで画面に出ない。
+# 公開したら: 日付（公開 API の status が published と分かった日）と URL を入れる。URL が None のまま日付を入れると build が止まる。
+PAID_NOTE = {
+    "h31": (NOT_YET, "https://note.com/sodateru_ai/n/nd25fd51f69f0"),
+    "h32": (NOT_YET, None),
+    "h33": (NOT_YET, None),
+    "h34": (NOT_YET, None),
+}
 # BUILD_DATE=2026-11-05 python build.py  shows what the site looks like on that day
 TODAY = os.environ.get("BUILD_DATE") or datetime.date.today().isoformat()
 
@@ -448,6 +456,18 @@ def kit_box(lang):
     return f'<div class="kit"><p>{e(T[lang]["kit"])}</p><p>{anchor(*link)}</p></div>\n'
 
 
+def paid_box(trap_id, lang):
+    """この症状の道具と使い方（有料 note）の案内。日本語ページだけ。キットの箱より先に1つだけ出す。"""
+    if lang != "ja" or trap_id not in PAID_NOTE:
+        return ""
+    day, url = PAID_NOTE[trap_id]
+    if TODAY < day:
+        return ""
+    assert url, f"PAID_NOTE[{trap_id}] has a date but no URL"
+    text = "症状と直し方は、このページで全部読めます。有料は道具です（この症状の道具と使い方。note、500円）。"
+    return f'<div class="kit paid"><p>{e(text)}</p><p>{anchor("この症状の道具と使い方（有料、note、500円）", url)}</p></div>\n'
+
+
 def quiz_link(lang, prefix="../"):
     return anchor(T[lang]["quiz"], f"{prefix}quiz/index.html?lang={lang}")
 
@@ -555,6 +575,7 @@ def page(tr, lang):
         rel.append((TEAM_LABEL, "../team/index.html"))
     out.append(f'<h2>{e(t["related"])}</h2>\n<ul><li>{doctor_link(lang)}</li>'
                + "".join(f'<li>{anchor(*link)}</li>' for link in rel) + "</ul>\n")
+    out.append(paid_box(tr["id"], lang))
     out.append(kit_box(lang))
     out.append(airbag_box(tr["id"], lang))
     out.append(f'<h2>{e(t["more"])}</h2>\n<ul>' + "".join(
