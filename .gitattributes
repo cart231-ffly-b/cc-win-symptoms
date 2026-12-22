@@ -1,0 +1,3 @@
+# 配る道具は SHA256SUMS.txt と照らすので、改行を変えない（autocrlf=true の PC で clone すると合わなくなる）
+extras/agent-win-doctor/* -text
+docs/agent-win-doctor/* -text
